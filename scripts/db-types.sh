@@ -31,9 +31,16 @@ select json_build_object(
     select coalesce(json_agg(json_build_object(
       'name', p.proname,
       'args', (select coalesce(json_agg(json_build_object('name', a.n, 'type', t.typname) order by a.o), '[]'::json)
-               from unnest(p.proargnames, p.proargtypes::oid[]) with ordinality as a(n, tid, o)
-               join pg_type t on t.oid = a.tid),
-      'returns', (select typname from pg_type where oid = p.prorettype)
+               from unnest(p.proargnames, coalesce(p.proallargtypes, p.proargtypes::oid[]),
+                           coalesce(p.proargmodes, array_fill('i'::\"char\", array[cardinality(p.proargtypes::oid[])])))
+                    with ordinality as a(n, tid, modo, o)
+               join pg_type t on t.oid = a.tid
+               where a.modo in ('i', 'b')),
+      'returns', (select typname from pg_type where oid = p.prorettype),
+      'returns_table', (select json_agg(json_build_object('column_name', a.n, 'udt_name', t.typname, 'is_nullable', true) order by a.o)
+               from unnest(p.proargnames, p.proallargtypes, p.proargmodes) with ordinality as a(n, tid, modo, o)
+               join pg_type t on t.oid = a.tid
+               where a.modo = 't')
     ) order by p.proname), '[]'::json)
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.prokind = 'f'

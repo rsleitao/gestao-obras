@@ -23,6 +23,22 @@ export function formatarData(v: string | null | undefined) {
 }
 
 /** Valor para preencher um input de texto decimal (vírgula decimal). */
+const dataHora = new Intl.DateTimeFormat("pt-PT", {
+  timeZone: "Europe/Lisbon",
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+/** Data e hora de Lisboa ("14/12/2026, 09:05") a partir de um timestamp. */
+export function formatarDataHora(v: string | null | undefined) {
+  if (!v) return "—";
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? "—" : dataHora.format(d);
+}
+
 export const valorDecimalInput = (v: number | null | undefined) =>
   v == null ? "" : String(v).replace(".", ",");
 

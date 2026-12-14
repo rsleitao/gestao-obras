@@ -22,6 +22,10 @@ const GRUPOS: { titulo?: string; ligacoes: { href: string; texto: string; icone:
       { href: "/familias", texto: "Famílias", icone: "familias" },
     ],
   },
+  {
+    titulo: "Definições",
+    ligacoes: [{ href: "/conta", texto: "Conta", icone: "conta" }],
+  },
 ];
 
 export function Navegacao() {

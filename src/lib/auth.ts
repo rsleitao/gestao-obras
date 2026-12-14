@@ -14,6 +14,13 @@ export async function exigirSessao() {
   if (error || !claims) redirect("/login");
   if (claims.aal !== "aal2") redirect("/mfa");
 
+  // O token pode ainda dizer "2FA" depois de a sessão ter sido terminada
+  // noutro dispositivo (ou por mudança de palavra-passe), ou baixada para aal1
+  // (autenticador removido). O nível real vem do servidor de autenticação.
+  const { data: nivel, error: erroSessao } = await supabase.rpc("nivel_sessao");
+  if (erroSessao) console.error("[exigirSessao]", erroSessao.code, erroSessao.message);
+  if (nivel !== "aal2") redirect("/verificar-sessao");
+
   return {
     supabase,
     utilizador: { id: claims.sub, email: typeof claims.email === "string" ? claims.email : "" },

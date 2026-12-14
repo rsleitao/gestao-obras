@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { exigirSessao } from "@/lib/auth";
 import { Icone } from "@/components/icones";
 import { sair } from "../login/acoes";
@@ -18,9 +19,9 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
           </div>
           <Navegacao />
           <div className="mt-auto hidden border-t border-white/10 px-5 py-4 lg:block">
-            <p className="truncate text-xs text-slate-400" title={utilizador.email}>
+            <Link href="/conta" className="block truncate text-xs text-slate-400 hover:text-white" title={utilizador.email}>
               {utilizador.email}
-            </p>
+            </Link>
             <form action={sair}>
               <button type="submit" className="mt-2 flex items-center gap-2 text-sm text-slate-300 hover:text-white">
                 <Icone nome="sair" className="size-4" />

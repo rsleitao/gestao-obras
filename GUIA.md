@@ -7,7 +7,18 @@ A aplicação mostra, por obra, quanto custou e quanto foi cobrado ao cliente, e
 2. Código de 6 dígitos da aplicação autenticadora (Google Authenticator, Microsoft Authenticator ou outra).
 
 Na primeira entrada é pedido para ler um QR code com essa aplicação.
-**Perdeu o telemóvel?** Ver o README, secção *Primeiro acesso*.
+Se tiver mais de um autenticador, escolha na lista qual vai usar.
+**Perdeu o telemóvel?** Use o autenticador de reserva (ver *Conta*). Sem reserva: README, secção *Primeiro acesso*.
+
+## Conta
+Em **Definições → Conta** (ou clicando no email, no fundo do menu):
+
+- **Entrada anterior**: data, dispositivo e IP da última vez que entrou noutra sessão. Se não reconhecer, altere a palavra-passe.
+- **Palavra-passe**: pede a atual. A nova tem pelo menos 12 caracteres e é recusada se aparecer em fugas de dados públicas (verificação anónima: a palavra-passe nunca sai do servidor). Ao alterar, todas as outras sessões são terminadas.
+- **Autenticadores (2FA)**: **adicione um de reserva** (outro telemóvel, um tablet ou um gestor de palavras-passe). Assim, se perder o telemóvel, continua a entrar. Adicionar ou remover pede a palavra-passe atual; o último nunca pode ser removido. Se remover o autenticador com que entrou nesta sessão, é pedido o código de um dos que ficaram.
+- **Sessões ativas**: onde há sessão iniciada (dispositivo, IP, última atividade). *Terminar* corta o acesso desse dispositivo de imediato; *Terminar todas as outras* deixa só a atual. Uma sessão marcada **Sem 2FA concluído** quer dizer que alguém acertou na palavra-passe mas não tinha o código: se não foi o próprio, altere já a palavra-passe.
+- **Registo de segurança**: entradas, códigos errados, mudanças de palavra-passe, autenticadores e sessões terminadas. Não pode ser alterado nem apagado.
+- **Mudar o email**: no painel do Supabase (Authentication → Users), de propósito fora da aplicação.
 
 ## Ordem de trabalho
 

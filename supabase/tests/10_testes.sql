@@ -36,6 +36,10 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000002', 'intruso@teste.local');
 insert into private.utilizadores_autorizados (user_id, nome)
 values ('00000000-0000-0000-0000-000000000001', 'Administrador');
+-- Sessões ativas (private.autorizado() exige que a sessão do pedido exista)
+insert into auth.sessions (id, user_id, aal) values
+  ('5e550000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000001', 'aal2'),
+  ('5e550000-0000-4000-8000-000000000002', '00000000-0000-0000-0000-000000000002', 'aal2');
 
 -- =============================================================================
 -- 1. Segurança: anónimo e utilizador não autorizado não veem nada
@@ -48,20 +52,20 @@ reset role;
 
 -- Utilizador autenticado mas não autorizado
 set role authenticated;
-do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000002","aal":"aal2"}', false); end $$;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000002","aal":"aal2","session_id":"5e550000-0000-4000-8000-000000000002"}', false); end $$;
 select pg_temp.deve_falhar($q$insert into public.clientes (nome) values ('x')$q$, 'intruso insere cliente');
 reset role;
 
 -- Utilizador autorizado mas sem 2FA (aal1)
 set role authenticated;
-do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","aal":"aal1"}', false); end $$;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","aal":"aal1","session_id":"5e550000-0000-4000-8000-000000000001"}', false); end $$;
 select pg_temp.deve_falhar($q$insert into public.clientes (nome) values ('x')$q$, 'sem 2FA insere cliente');
 reset role;
 
 -- Dados existentes ficam invisíveis para o intruso
 insert into public.clientes (nome) values ('Cliente invisível');
 set role authenticated;
-do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000002","aal":"aal2"}', false); end $$;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000002","aal":"aal2","session_id":"5e550000-0000-4000-8000-000000000002"}', false); end $$;
 do $$ begin
   if (select count(*) from public.clientes) <> 0 then
     raise exception 'FALHA: intruso vê clientes';
@@ -75,7 +79,7 @@ delete from public.clientes;
 -- 2. Fluxo normal com utilizador autorizado (aal2)
 -- =============================================================================
 set role authenticated;
-do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","aal":"aal2"}', false); end $$;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","aal":"aal2","session_id":"5e550000-0000-4000-8000-000000000001"}', false); end $$;
 
 -- Validações
 select pg_temp.deve_falhar($q$insert into public.fornecedores (nome, nif) values ('X', '123456788')$q$, 'NIF inválido');
@@ -295,7 +299,7 @@ reset role;
 -- Revisão de preços dos artigos
 -- =============================================================================
 set role authenticated;
-do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","aal":"aal2"}', false); end $$;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","aal":"aal2","session_id":"5e550000-0000-4000-8000-000000000001"}', false); end $$;
 
 insert into public.artigos (id, descricao, familia_id) values
   ('40000000-0000-0000-0000-0000000000f1', 'Interruptor (preços)', '30000000-0000-0000-0000-000000000002');
@@ -351,7 +355,7 @@ select pg_temp.deve_falhar($q$update public.definicoes set unica = false$q$, 'al
 reset role;
 
 set role authenticated;
-do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","aal":"aal1"}', false); end $$;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","aal":"aal1","session_id":"5e550000-0000-4000-8000-000000000001"}', false); end $$;
 select pg_temp.igual((select count(*) from public.definicoes), 0, 'sem 2FA não lê definições');
 select pg_temp.igual((select count(*) from public.v_artigos_precos), 0, 'sem 2FA não lê preços');
 reset role;
@@ -364,7 +368,7 @@ reset role;
 -- Concelhos
 -- =============================================================================
 set role authenticated;
-do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","aal":"aal2"}', false); end $$;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","aal":"aal2","session_id":"5e550000-0000-4000-8000-000000000001"}', false); end $$;
 select pg_temp.igual((select count(*) from public.concelhos where distrito = 'Viseu'), 24, 'concelhos do distrito de Viseu');
 update public.obras set concelho_dico = '1821' where id = '50000000-0000-0000-0000-000000000001';
 select pg_temp.igual((select count(*) from public.obras where concelho_dico = '1821'), 1, 'obra associada a Tondela');
@@ -375,6 +379,75 @@ reset role;
 set role anon;
 select pg_temp.deve_falhar($q$select * from public.concelhos$q$, 'anon lê concelhos');
 reset role;
+
+-- =============================================================================
+-- Conta: sessões, revogação imediata e registo de segurança
+-- =============================================================================
+-- Auditoria com chave que não é "id" (concelhos usa dico)
+update public.concelhos set distrito = 'Viseu' where dico = '1801';
+select pg_temp.igual((select count(*) from public.auditoria where tabela = 'concelhos' and registo_chave = '1801' and registo_id is null), 1,
+  'auditoria regista concelho pela chave dico');
+
+insert into auth.sessions (id, user_id, aal, refreshed_at) values
+  ('5e550000-0000-4000-8000-0000000000a1', '00000000-0000-0000-0000-000000000001', 'aal1', now() at time zone 'UTC'),
+  ('5e550000-0000-4000-8000-0000000000b1', '00000000-0000-0000-0000-000000000001', 'aal2', null),
+  ('5e550000-0000-4000-8000-0000000000c1', '00000000-0000-0000-0000-000000000001', 'aal2', null);
+
+set role authenticated;
+-- Sessão aal1: só pode registar os passos de entrada
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","aal":"aal1","session_id":"5e550000-0000-4000-8000-0000000000a1"}', false); end $$;
+insert into public.eventos_seguranca (tipo, ip, navegador) values ('palavra_passe_aceite', '192.0.2.10', 'Teste/1.0');
+insert into public.eventos_seguranca (tipo) values ('codigo_errado');
+select pg_temp.deve_falhar($q$insert into public.eventos_seguranca (tipo) values ('entrada')$q$, 'aal1 regista entrada');
+select pg_temp.igual((select count(*) from public.eventos_seguranca), 0, 'aal1 não lê o registo de segurança');
+select pg_temp.igual((select count(*) from public.sessoes_ativas()), 0, 'aal1 não vê sessões');
+select pg_temp.deve_falhar($q$select public.terminar_sessao('5e550000-0000-4000-8000-0000000000b1')$q$, 'aal1 termina sessões');
+
+-- Sessão aal2 (b1)
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","aal":"aal2","session_id":"5e550000-0000-4000-8000-0000000000b1"}', false); end $$;
+insert into public.eventos_seguranca (tipo, ip, navegador) values ('entrada', '192.0.2.20', 'Teste/2.0');
+select pg_temp.igual(case when (select public.nivel_sessao()) = 'aal2' then 1 else 0 end, 1, 'sessão b1 ativa com 2FA');
+select pg_temp.igual((select count(*) from public.eventos_seguranca where user_id = '00000000-0000-0000-0000-000000000001'), 3, 'eventos registados');
+select pg_temp.igual((select count(*) from public.eventos_seguranca where session_id = '5e550000-0000-4000-8000-0000000000a1' and criado_em > now() - interval '1 minute'), 2,
+  'sessão e data definidas pelo servidor');
+select pg_temp.deve_falhar($q$insert into public.eventos_seguranca (tipo, user_id) values ('entrada', '00000000-0000-0000-0000-000000000002')$q$, 'forjar utilizador');
+select pg_temp.deve_falhar($q$insert into public.eventos_seguranca (tipo, criado_em) values ('entrada', '2020-01-01')$q$, 'forjar data');
+select pg_temp.deve_falhar($q$insert into public.eventos_seguranca (tipo) values ('outro')$q$, 'tipo inválido');
+select pg_temp.deve_falhar($q$update public.eventos_seguranca set detalhe = 'x'$q$, 'alterar registo de segurança');
+select pg_temp.deve_falhar($q$delete from public.eventos_seguranca$q$, 'apagar registo de segurança');
+select pg_temp.igual((select count(*) from public.sessoes_ativas()), 4, 'vê as próprias sessões (não as do intruso)');
+select pg_temp.igual((select count(*) from public.sessoes_ativas() where atual and navegador = 'Teste/2.0' and ip = '192.0.2.20'), 1,
+  'sessão atual com navegador e IP da entrada');
+select pg_temp.igual((select count(*) from public.sessoes_ativas() where nivel = 'aal1' and navegador = 'Teste/1.0'), 1,
+  'sessão sem 2FA identificada');
+select pg_temp.deve_falhar($q$select public.terminar_sessao('5e550000-0000-4000-8000-0000000000b1')$q$, 'terminar a própria sessão');
+select pg_temp.igual(case when public.terminar_sessao('5e550000-0000-4000-8000-000000000002') then 1 else 0 end, 0, 'não termina sessão de outro utilizador');
+select pg_temp.igual(case when public.terminar_sessao('5e550000-0000-4000-8000-0000000000c1') then 1 else 0 end, 1, 'termina outra sessão');
+
+-- A sessão terminada perde o acesso de imediato, mesmo com token válido
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","aal":"aal2","session_id":"5e550000-0000-4000-8000-0000000000c1"}', false); end $$;
+select pg_temp.igual(case when (select public.nivel_sessao()) is null then 1 else 0 end, 1, 'sessão terminada sem nível');
+select pg_temp.igual((select count(*) from public.obras), 0, 'sessão terminada não vê obras');
+select pg_temp.deve_falhar($q$insert into public.clientes (nome) values ('x')$q$, 'sessão terminada insere cliente');
+-- Sessão baixada para aal1 no servidor (autenticador removido): token aal2 já não serve
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","aal":"aal2","session_id":"5e550000-0000-4000-8000-0000000000b1"}', false); end $$;
+reset role;
+update auth.sessions set aal = 'aal1' where id = '5e550000-0000-4000-8000-0000000000b1';
+set role authenticated;
+select pg_temp.igual(case when (select public.nivel_sessao()) = 'aal1' then 1 else 0 end, 1, 'nível real da sessão é aal1');
+select pg_temp.igual((select count(*) from public.obras), 0, 'sessão baixada para aal1 não vê obras');
+reset role;
+update auth.sessions set aal = 'aal2' where id = '5e550000-0000-4000-8000-0000000000b1';
+set role authenticated;
+-- Token sem session_id também não serve
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","aal":"aal2"}', false); end $$;
+select pg_temp.igual((select count(*) from public.obras), 0, 'token sem sessão não vê obras');
+reset role;
+set role anon;
+select pg_temp.deve_falhar($q$select public.sessoes_ativas()$q$, 'anon lista sessões');
+select pg_temp.deve_falhar($q$select * from public.eventos_seguranca$q$, 'anon lê registo de segurança');
+reset role;
+delete from auth.sessions where id in ('5e550000-0000-4000-8000-0000000000a1', '5e550000-0000-4000-8000-0000000000b1');
 
 -- =============================================================================
 -- Utilizador de backup: lê tudo (incluindo a conta com 2FA), não altera nada

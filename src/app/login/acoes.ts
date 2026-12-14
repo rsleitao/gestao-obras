@@ -5,6 +5,7 @@ import { z } from "zod";
 import { criarClienteSupabase } from "@/lib/supabase/server";
 import type { EstadoFormulario } from "@/lib/formulario";
 import { lerCampos } from "@/lib/validacao";
+import { registarEvento } from "@/features/conta/seguranca";
 
 const esquema = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email()),
@@ -29,6 +30,7 @@ export async function entrar(_anterior: EstadoFormulario, formData: FormData): P
     return { mensagem, valores: { email: campos.email } };
   }
 
+  await registarEvento(supabase, "palavra_passe_aceite");
   redirect("/mfa");
 }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { Alerta, Botao, Campo } from "@/components/ui";
+import { Alerta, Botao, Campo, CampoSelecao } from "@/components/ui";
 import { BotaoSubmeter } from "@/components/botoes-formulario";
 import { estadoInicial } from "@/lib/formulario";
 import { confirmarConfiguracao, iniciarConfiguracao, verificarCodigo, type EstadoConfiguracao } from "./acoes";
@@ -19,11 +19,20 @@ const campoCodigo = (
   />
 );
 
-export function FormularioVerificar() {
+export function FormularioVerificar({ fatores }: { fatores: { id: string; nome: string }[] }) {
   const [estado, acao] = useActionState(verificarCodigo, estadoInicial);
   return (
     <form action={acao} className="space-y-4">
       {estado.mensagem && <Alerta>{estado.mensagem}</Alerta>}
+      {fatores.length > 1 && (
+        <CampoSelecao
+          rotulo="Autenticador"
+          nome="fator"
+          opcoes={fatores.map((f) => ({ valor: f.id, texto: f.nome }))}
+          defaultValue={estado.valores?.fator ?? fatores[0].id}
+          key={estado.valores?.fator}
+        />
+      )}
       {campoCodigo}
       <BotaoSubmeter className="w-full" textoPendente="A verificar…">
         Verificar

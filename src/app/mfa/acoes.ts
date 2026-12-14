@@ -5,6 +5,7 @@ import { z } from "zod";
 import { exigirLogin } from "@/lib/auth";
 import type { EstadoFormulario } from "@/lib/formulario";
 import { lerCampos } from "@/lib/validacao";
+import { registarEvento } from "@/features/conta/seguranca";
 
 export type EstadoConfiguracao = EstadoFormulario & {
   factorId?: string;
@@ -57,25 +58,32 @@ export async function confirmarConfiguracao(
   const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: anterior.factorId, code: r.data });
   if (error) return { ...anterior, mensagem: "Código incorreto ou expirado. Tente de novo." };
 
+  await registarEvento(supabase, "fator_adicionado", "Aplicação autenticadora");
+  await registarEvento(supabase, "entrada", "Aplicação autenticadora");
   redirect("/");
 }
 
-/** Verificação em cada início de sessão. */
+/** Verificação em cada início de sessão (com o autenticador escolhido, se houver vários). */
 export async function verificarCodigo(_anterior: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
   const { supabase } = await exigirLogin();
-  const r = codigo.safeParse(lerCampos(formData, ["codigo"] as const).codigo);
-  if (!r.success) return { mensagem: "Introduza o código de 6 dígitos." };
+  const campos = lerCampos(formData, ["codigo", "fator"] as const);
+  const r = codigo.safeParse(campos.codigo);
+  if (!r.success) return { mensagem: "Introduza o código de 6 dígitos.", valores: { fator: campos.fator } };
 
   const { data: fatores, error: erroLista } = await supabase.auth.mfa.listFactors();
-  const fator = fatores?.totp[0];
-  if (erroLista || !fator) redirect("/mfa");
+  if (erroLista || !fatores?.totp.length) redirect("/mfa");
+  // Só aceita um fator verificado do próprio utilizador; por omissão, o primeiro.
+  const fator = fatores.totp.find((f) => f.id === campos.fator) ?? fatores.totp[0];
 
   const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: fator.id, code: r.data });
   if (error) {
+    if (error.status !== 429) await registarEvento(supabase, "codigo_errado", fator.friendly_name ?? undefined);
     return {
       mensagem:
         error.status === 429 ? "Demasiadas tentativas. Aguarde alguns minutos." : "Código incorreto ou expirado.",
+      valores: { fator: fator.id },
     };
   }
+  await registarEvento(supabase, "entrada", fator.friendly_name ?? undefined);
   redirect("/");
 }

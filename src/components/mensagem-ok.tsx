@@ -9,6 +9,11 @@ const MENSAGENS: Record<string, string> = {
   sobra_anulada: "Sobra anulada.",
   compra: "Compra registada.",
   preco: "Preço guardado. As vendas já registadas mantêm o preço com que foram feitas.",
+  palavra_passe: "Palavra-passe alterada. As sessões noutros dispositivos foram terminadas.",
+  autenticador: "Autenticador adicionado. Pode usá-lo já no próximo início de sessão.",
+  autenticador_removido: "Autenticador removido.",
+  sessao_terminada: "Sessão terminada. Esse dispositivo já não tem acesso.",
+  sessoes_terminadas: "Todas as outras sessões foram terminadas.",
   preco_mantido: "Preço confirmado. Volta a ser lembrado no fim do próximo intervalo.",
 };
 

@@ -70,8 +70,12 @@ lines.push("    Functions: {");
 for (const f of meta.functions ?? []) {
   const arg = (a) => `${a.name}: ${tsType({ udt_name: a.type })}`;
   lines.push(`      ${f.name}: {`);
-  lines.push(`        Args: { ${f.args.map(arg).join("; ")} };`);
-  lines.push(`        Returns: ${tsType({ udt_name: f.returns })};`);
+  lines.push(`        Args: ${f.args.length ? `{ ${f.args.map(arg).join("; ")} }` : "Record<string, never>"};`);
+  // Funções "returns table (...)": cada linha é um objeto com essas colunas.
+  const ret = f.returns_table
+    ? `{ ${f.returns_table.map((c) => `${c.column_name}: ${tsType(c)} | null`).join("; ")} }[]`
+    : tsType({ udt_name: f.returns });
+  lines.push(`        Returns: ${ret};`);
   lines.push("      };");
 }
 lines.push("    };");

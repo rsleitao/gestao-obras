@@ -87,6 +87,7 @@ export type Database = {
           dados_novos: Json | null;
           utilizador_id: string | null;
           em: string;
+          registo_chave: string | null;
         };
         Insert: {
           tabela: string;
@@ -96,6 +97,7 @@ export type Database = {
           dados_novos?: Json | null;
           utilizador_id?: string | null;
           em?: string;
+          registo_chave?: string | null;
         };
         Update: {
           tabela?: string;
@@ -105,6 +107,7 @@ export type Database = {
           dados_novos?: Json | null;
           utilizador_id?: string | null;
           em?: string;
+          registo_chave?: string | null;
         };
         Relationships: [];
       };
@@ -228,6 +231,37 @@ export type Database = {
           meses_rever_precos?: number;
           criado_em?: string;
           atualizado_em?: string;
+        };
+        Relationships: [];
+      };
+      eventos_seguranca: {
+        Row: {
+          id: number;
+          user_id: string;
+          tipo: string;
+          session_id: string | null;
+          ip: string | null;
+          navegador: string | null;
+          detalhe: string | null;
+          criado_em: string;
+        };
+        Insert: {
+          user_id?: string;
+          tipo: string;
+          session_id?: string | null;
+          ip?: string | null;
+          navegador?: string | null;
+          detalhe?: string | null;
+          criado_em?: string;
+        };
+        Update: {
+          user_id?: string;
+          tipo?: string;
+          session_id?: string | null;
+          ip?: string | null;
+          navegador?: string | null;
+          detalhe?: string | null;
+          criado_em?: string;
         };
         Relationships: [];
       };
@@ -617,9 +651,21 @@ export type Database = {
         Args: { p_obra_id: string; p_precos: Json };
         Returns: number;
       };
+      nivel_sessao: {
+        Args: Record<string, never>;
+        Returns: string;
+      };
       registar_compra: {
         Args: { p_fornecedor_id: string; p_data: string; p_documento: string; p_notas: string; p_linhas: Json };
         Returns: string;
+      };
+      sessoes_ativas: {
+        Args: Record<string, never>;
+        Returns: { id: string | null; criada_em: string | null; ultima_atividade: string | null; nivel: string | null; atual: boolean | null; navegador: string | null; ip: string | null }[];
+      };
+      terminar_sessao: {
+        Args: { p_sessao: string };
+        Returns: boolean;
       };
     };
     Enums: {
