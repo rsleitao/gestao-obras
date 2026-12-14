@@ -183,6 +183,30 @@ export type Database = {
         };
         Relationships: [];
       };
+      concelhos: {
+        Row: {
+          dico: string;
+          nome: string;
+          distrito: string;
+          criado_em: string;
+          atualizado_em: string;
+        };
+        Insert: {
+          dico: string;
+          nome: string;
+          distrito: string;
+          criado_em?: string;
+          atualizado_em?: string;
+        };
+        Update: {
+          dico?: string;
+          nome?: string;
+          distrito?: string;
+          criado_em?: string;
+          atualizado_em?: string;
+        };
+        Relationships: [];
+      };
       definicoes: {
         Row: {
           id: string;
@@ -393,6 +417,7 @@ export type Database = {
           arquivado: boolean;
           criado_em: string;
           atualizado_em: string;
+          concelho_dico: string | null;
         };
         Insert: {
           id?: string;
@@ -408,6 +433,7 @@ export type Database = {
           arquivado?: boolean;
           criado_em?: string;
           atualizado_em?: string;
+          concelho_dico?: string | null;
         };
         Update: {
           id?: string;
@@ -423,6 +449,7 @@ export type Database = {
           arquivado?: boolean;
           criado_em?: string;
           atualizado_em?: string;
+          concelho_dico?: string | null;
         };
         Relationships: [];
       };
@@ -553,6 +580,8 @@ export type Database = {
           custo_outras_saidas: number | null;
           valor_recuperado_outras_saidas: number | null;
           linhas_sem_preco: number | null;
+          concelho_dico: string | null;
+          concelho_nome: string | null;
         };
         Relationships: [];
       };

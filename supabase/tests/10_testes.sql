@@ -361,6 +361,22 @@ select pg_temp.deve_falhar($q$select * from public.v_artigos_precos$q$, 'anon l�
 reset role;
 
 -- =============================================================================
+-- Concelhos
+-- =============================================================================
+set role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","aal":"aal2"}', false); end $$;
+select pg_temp.igual((select count(*) from public.concelhos where distrito = 'Viseu'), 24, 'concelhos do distrito de Viseu');
+update public.obras set concelho_dico = '1821' where id = '50000000-0000-0000-0000-000000000001';
+select pg_temp.igual((select count(*) from public.obras where concelho_dico = '1821'), 1, 'obra associada a Tondela');
+select pg_temp.deve_falhar($q$update public.obras set concelho_dico = '9999' where id = '50000000-0000-0000-0000-000000000001'$q$, 'concelho inexistente');
+select pg_temp.deve_falhar($q$insert into public.concelhos (dico, nome, distrito) values ('0101', 'Águeda', 'Aveiro')$q$, 'app cria concelhos');
+select pg_temp.deve_falhar($q$delete from public.concelhos where dico = '1823'$q$, 'app apaga concelhos');
+reset role;
+set role anon;
+select pg_temp.deve_falhar($q$select * from public.concelhos$q$, 'anon lê concelhos');
+reset role;
+
+-- =============================================================================
 -- Utilizador de backup: lê tudo (incluindo a conta com 2FA), não altera nada
 -- =============================================================================
 select pg_temp.igual(

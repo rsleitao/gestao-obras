@@ -88,8 +88,13 @@ export default async function Pagina({ params, searchParams }: PageProps<"/obras
             <Link href={`/clientes/${r.cliente_id}`} className="hover:underline">
               {r.cliente_nome}
             </Link>
-            {(obraR.data.morada || obraR.data.localidade) && (
-              <span>· {[obraR.data.morada, obraR.data.localidade].filter(Boolean).join(", ")}</span>
+            {(obraR.data.morada || obraR.data.localidade || r.concelho_nome) && (
+              <span>
+                ·{" "}
+                {[obraR.data.morada, obraR.data.localidade, r.concelho_nome !== obraR.data.localidade ? r.concelho_nome : null]
+                  .filter(Boolean)
+                  .join(", ")}
+              </span>
             )}
             {r.data_inicio && (
               <span>

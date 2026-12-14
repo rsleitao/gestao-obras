@@ -1,7 +1,8 @@
 -- =============================================================================
 -- DADOS DE DEMONSTRAÇÃO (fictícios) — para testar a aplicação.
 -- Todos os registos ficam marcados com "[DEMO]" nas notas (ou no motivo, nas
--- sobras). Para apagar: supabase/demo/remover-demo.sql
+-- sobras). Complemento opcional para o mapa: supabase/demo/demo-mapa.sql.
+-- Para apagar: supabase/demo/remover-demo.sql
 -- Nomes, NIF, moradas e contactos são inventados (domínios .example).
 -- =============================================================================
 begin;
@@ -126,6 +127,9 @@ Cliente pagou 50 % de adjudicação.'),
   ('54fb846c-e2f8-4ed7-9564-f35e5545f75f', 'Iluminação LED das áreas comuns', '830c9a1f-711a-46df-b885-a6fafcc97c0f', 'Rua Formosa, 120', 'Viseu', 'concluida', '2026-10-01', '2026-10-24', '[DEMO] Preço fechado em orçamento; houve mais horas do que o previsto.'),
   ('1cf9b2df-4616-4a13-af77-3f87f853579c', 'Instalação elétrica – casa de turismo rural', 'e0991218-cb09-4677-9dee-91deb78e5605', 'Lugar da Ribeira, s/n', 'Guardão', 'orcamento', '2027-01-11', null, '[DEMO] Aguarda aprovação do orçamento.'),
   ('9c8e320b-caf0-4e60-b399-2940049349bd', 'Reparação do quadro elétrico', '8cc1c5fe-b249-485f-aded-c87d77eac6bb', 'Bairro da Misericórdia, Bloco C, 2.º Esq.', 'Viseu', 'concluida', '2026-06-15', '2026-06-15', '[DEMO]');
+update public.obras set concelho_dico = case when localidade = 'Viseu' then '1823' else '1821' end  -- Tondela (inclui Guardão)
+where id in ('2f07d9ca-b6bb-49e4-9714-9a72f5eed238', 'b2c0a16b-d43e-492a-be68-95d403552b94', '5acf1a73-4db7-4f87-8476-beb0c97ded61',
+             '54fb846c-e2f8-4ed7-9564-f35e5545f75f', '1cf9b2df-4616-4a13-af77-3f87f853579c', '9c8e320b-caf0-4e60-b399-2940049349bd');
 
 insert into public.compras (id, fornecedor_id, data, documento, notas) values
   ('a38b940a-0ab3-43ad-a888-e7b77ad566bc', '72624d01-b62b-4a07-abb6-64747c8b5241', '2026-06-12', 'FT 2026/1180', '[DEMO]');

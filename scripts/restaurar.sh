@@ -28,15 +28,21 @@ if [ "$existentes" != "0" ]; then
   exit 1
 fi
 
+# Tabelas que as próprias migrações preenchem (definições por omissão, concelhos):
+# se o backup as tiver, as linhas do backup substituem as das migrações; se for
+# um backup anterior a essa migração, ficam as das migrações.
+SEMEADAS=(public.definicoes public.concelhos)
+LIMPAR=()
+for t in "${SEMEADAS[@]}"; do
+  if grep -q "^COPY $t " "$TMP/dados.sql"; then LIMPAR+=(-c "delete from $t"); fi
+done
+
 # session_replication_role = replica: não dispara triggers (auditoria, códigos
 # automáticos, recálculos) nem valida chaves estrangeiras durante a carga,
 # para os dados ficarem exatamente iguais ao original.
-# Linhas criadas pelas próprias migrações (ex.: definições por omissão) são
-# substituídas pelas do backup; um backup anterior a essa migração recebe as
-# definições por omissão.
 "${PSQL[@]}" --single-transaction \
   -c "set session_replication_role = replica" \
-  -c "delete from public.definicoes" \
+  "${LIMPAR[@]}" \
   -f "$TMP/dados.sql" \
   -c "insert into public.definicoes (unica) select true where not exists (select 1 from public.definicoes)" >/dev/null
 

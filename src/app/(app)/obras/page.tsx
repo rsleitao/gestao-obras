@@ -18,6 +18,7 @@ import {
   Vazio,
   lerPagina,
 } from "@/components/ui";
+import { opcoesConcelhos } from "@/features/mapa/concelhos";
 import { CorLucro } from "./componentes";
 
 export const metadata: Metadata = { title: "Obras" };
@@ -31,14 +32,21 @@ export default async function Pagina({ searchParams }: PageProps<"/obras">) {
   const estado = ESTADOS.find((e) => e === params.estado) ?? "";
   const pagina = lerPagina(params.pagina);
   const { supabase } = await exigirSessao();
+  const concelhos = await opcoesConcelhos(supabase);
+  // "sem" = obras sem concelho; caso contrário, só um código existente.
+  const concelho = params.concelho === "sem" ? "sem" : (concelhos.find((c) => c.valor === params.concelho)?.valor ?? "");
 
   let consulta = supabase
     .from("v_obras_resumo")
-    .select("id, codigo, nome, cliente_nome, estado, data_inicio, custo_total, venda_total, lucro, margem_pct, linhas_sem_preco, arquivado", { count: "exact" })
+    .select("id, codigo, nome, cliente_nome, concelho_nome, estado, data_inicio, custo_total, venda_total, lucro, margem_pct, linhas_sem_preco, arquivado", {
+      count: "exact",
+    })
     .order("codigo", { ascending: false })
     .range((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA - 1);
   if (!arquivados) consulta = consulta.eq("arquivado", false);
   if (estado) consulta = consulta.eq("estado", estado);
+  if (concelho === "sem") consulta = consulta.is("concelho_dico", null);
+  else if (concelho) consulta = consulta.eq("concelho_dico", concelho);
   if (q) consulta = consulta.or(`codigo.ilike.%${q}%,nome.ilike.%${q}%,cliente_nome.ilike.%${q}%`);
 
   const { data, count, error } = await consulta;
@@ -53,24 +61,40 @@ export default async function Pagina({ searchParams }: PageProps<"/obras">) {
         placeholder="Código, obra ou cliente"
         arquivados={arquivados}
         extra={
-          <select
-            name="estado"
-            defaultValue={estado}
-            aria-label="Estado"
-            className="rounded-md border-0 bg-white px-3 py-2 text-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-blue-700"
-          >
-            <option value="">Todos os estados</option>
-            {ESTADOS.map((e) => (
-              <option key={e} value={e}>
-                {ESTADOS_OBRA[e].texto}
-              </option>
-            ))}
-          </select>
+          <>
+            <select
+              name="estado"
+              defaultValue={estado}
+              aria-label="Estado"
+              className="rounded-md border-0 bg-white px-3 py-2 text-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-blue-700"
+            >
+              <option value="">Todos os estados</option>
+              {ESTADOS.map((e) => (
+                <option key={e} value={e}>
+                  {ESTADOS_OBRA[e].texto}
+                </option>
+              ))}
+            </select>
+            <select
+              name="concelho"
+              defaultValue={concelho}
+              aria-label="Concelho"
+              className="rounded-md border-0 bg-white px-3 py-2 text-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-blue-700"
+            >
+              <option value="">Todos os concelhos</option>
+              {concelhos.map((c) => (
+                <option key={c.valor} value={c.valor}>
+                  {c.texto}
+                </option>
+              ))}
+              <option value="sem">Sem concelho</option>
+            </select>
+          </>
         }
       />
       {data.length === 0 ? (
         <Cartao>
-          <Vazio>{q || estado ? "Nenhuma obra encontrada." : "Ainda não há obras."}</Vazio>
+          <Vazio>{q || estado || concelho ? "Nenhuma obra encontrada." : "Ainda não há obras."}</Vazio>
         </Cartao>
       ) : (
         <Tabela>
@@ -79,6 +103,7 @@ export default async function Pagina({ searchParams }: PageProps<"/obras">) {
               <Th>Código</Th>
               <Th>Obra</Th>
               <Th>Cliente</Th>
+              <Th>Concelho</Th>
               <Th>Estado</Th>
               <Th direita>Custo</Th>
               <Th direita>Venda</Th>
@@ -105,6 +130,7 @@ export default async function Pagina({ searchParams }: PageProps<"/obras">) {
                     )}
                   </Td>
                   <Td className="text-slate-600">{o.cliente_nome}</Td>
+                  <Td className="text-slate-600">{o.concelho_nome ?? "—"}</Td>
                   <Td>
                     <Distintivo cor={est.cor}>{est.texto}</Distintivo>
                   </Td>
@@ -124,7 +150,7 @@ export default async function Pagina({ searchParams }: PageProps<"/obras">) {
         pagina={pagina}
         total={count ?? 0}
         porPagina={POR_PAGINA}
-        parametros={{ ...(q && { q }), ...(arquivados && { arquivados: "1" }), ...(estado && { estado }) }}
+        parametros={{ ...(q && { q }), ...(arquivados && { arquivados: "1" }), ...(estado && { estado }), ...(concelho && { concelho }) }}
       />
     </>
   );

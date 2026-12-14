@@ -22,7 +22,7 @@ import {
 
 // --- Obra ---------------------------------------------------------------------
 
-const CAMPOS_OBRA = ["codigo", "nome", "cliente_id", "morada", "localidade", "estado", "data_inicio", "data_fim", "notas"] as const;
+const CAMPOS_OBRA = ["codigo", "nome", "cliente_id", "morada", "localidade", "concelho_dico", "estado", "data_inicio", "data_fim", "notas"] as const;
 
 const esquemaObra = z
   .object({
@@ -35,6 +35,7 @@ const esquemaObra = z
     cliente_id: uuidObrigatorio("O cliente"),
     morada: textoOpcional(300),
     localidade: textoOpcional(100),
+    concelho_dico: z.string().trim().regex(/^[0-9]{4}$/, "Escolha o concelho."),
     estado: z.enum(["orcamento", "em_curso", "concluida", "cancelada"], "Estado inválido."),
     data_inicio: dataOpcional,
     data_fim: dataOpcional,

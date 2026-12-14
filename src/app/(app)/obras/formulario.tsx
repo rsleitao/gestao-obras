@@ -7,7 +7,7 @@ import { BotaoSubmeter } from "@/components/botoes-formulario";
 import { estadoInicial, type EstadoFormulario } from "@/lib/formulario";
 import { ESTADOS_OBRA } from "@/lib/formatos";
 
-type Campos = "codigo" | "nome" | "cliente_id" | "morada" | "localidade" | "estado" | "data_inicio" | "data_fim" | "notas";
+type Campos = "codigo" | "nome" | "cliente_id" | "morada" | "localidade" | "concelho_dico" | "estado" | "data_inicio" | "data_fim" | "notas";
 type Valores = Partial<Record<Campos, string | null>>;
 
 const opcoesEstado = Object.entries(ESTADOS_OBRA).map(([valor, e]) => ({ valor, texto: e.texto }));
@@ -16,12 +16,14 @@ export function FormularioObra({
   acao,
   valoresIniciais,
   clientes,
+  concelhos,
   novo,
   voltar,
 }: {
   acao: (anterior: EstadoFormulario, formData: FormData) => Promise<EstadoFormulario>;
   valoresIniciais: Valores;
   clientes: { valor: string; texto: string }[];
+  concelhos: { valor: string; texto: string }[];
   novo: boolean;
   voltar: string;
 }) {
@@ -38,6 +40,16 @@ export function FormularioObra({
         <CampoSelecao rotulo="Estado" nome="estado" required opcoes={opcoesEstado} defaultValue={v("estado") || "em_curso"} erros={e("estado")} />
         <Campo rotulo="Morada da obra" nome="morada" maxLength={300} defaultValue={v("morada")} erros={e("morada")} />
         <Campo rotulo="Localidade" nome="localidade" maxLength={100} defaultValue={v("localidade")} erros={e("localidade")} />
+        <CampoSelecao
+          rotulo="Concelho"
+          nome="concelho_dico"
+          required
+          vazio="— Escolha —"
+          opcoes={concelhos}
+          defaultValue={v("concelho_dico")}
+          erros={e("concelho_dico")}
+          ajuda="Usado no mapa do Início."
+        />
         <Campo rotulo="Data de início" nome="data_inicio" type="date" defaultValue={v("data_inicio")} erros={e("data_inicio")} />
         <Campo rotulo="Data de fim" nome="data_fim" type="date" defaultValue={v("data_fim")} erros={e("data_fim")} />
         <Campo

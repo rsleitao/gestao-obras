@@ -24,6 +24,8 @@ Na primeira entrada é pedido para ler um QR code com essa aplicação.
 
 O estado da obra pode ser **Orçamento**, **Em curso**, **Concluída** ou **Cancelada**. O **Início** mostra as obras em orçamento e em curso.
 
+O **concelho** é obrigatório (por agora, os 24 concelhos do distrito de Viseu): é o que coloca a obra no mapa do Início e permite filtrar a lista de **Obras** por concelho. A *localidade* continua livre (ex.: Guardão, que fica no concelho de Tondela).
+
 ### 3. Registar compras
 **Compras → Nova compra**, com os dados da fatura ou guia:
 - Fornecedor, data e nº do documento.
@@ -58,6 +60,12 @@ A sobra sai do custo desta obra. **Nunca aparece no relatório para o cliente.**
 
 ### 7. Ver o resultado
 No topo da obra: **custo, venda, lucro e margem**. A lista de **Obras** mostra o mesmo para todas.
+
+O **Início** junta tudo:
+- **Mapa do distrito de Viseu**: cada concelho fica mais escuro quanto mais obras tem. Os botões em cima escolhem o que se conta (em curso, orçamentos, concluídas nos últimos 12 meses ou todas). Clicar num concelho abre a lista de obras desse concelho.
+- **Margens**: as 3 melhores e as 3 piores obras (em curso e concluídas há menos de 12 meses).
+- **Obras concluídas por mês**: venda e custo dos últimos 12 meses, pela data de fim da obra (passe o rato sobre um mês para ver os valores; *Ver em tabela* mostra os números).
+- **Compras do mês**: total por fornecedor no mês corrente.
 
 ## Relatórios e exportação
 Na página da obra, linha **Exportar**:
