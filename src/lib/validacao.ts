@@ -9,7 +9,8 @@ export function nifValido(nif: string): boolean {
     if (controlo >= 10) controlo = 0;
     return controlo === Number(nif[8]);
   }
-  return /^[A-Z]{2}[A-Z0-9]{2,13}$/.test(nif) && !nif.startsWith("PT");
+  // Estrangeiro: prefixo de país (não PT) + identificador com algarismos.
+  return /^[A-Z]{2}[A-Z0-9]{2,13}$/.test(nif) && !nif.startsWith("PT") && /[0-9]/.test(nif.slice(2));
 }
 
 /** Texto obrigatório, sem espaços nas pontas. */
@@ -31,7 +32,7 @@ export const textoOpcional = (max: number) =>
 export const nifOpcional = z
   .string()
   .transform((v) => v.replace(/[\s.-]/g, "").toUpperCase())
-  .refine((v) => v === "" || nifValido(v), "NIF inválido.")
+  .refine((v) => v === "" || nifValido(v), "NIF inválido: 9 algarismos com dígito de controlo válido, ou prefixo do país + número (ex.: ES B12345678).")
   .transform((v) => (v === "" ? null : v));
 
 export const emailOpcional = z
@@ -101,3 +102,16 @@ export function termoPesquisa(q: string | string[] | undefined): string {
 export function idValido(id: string): boolean {
   return z.uuid().safeParse(id).success;
 }
+
+export const dataObrigatoria = (rotulo = "A data") =>
+  z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, `${rotulo} é obrigatória.`)
+    .refine((v) => !Number.isNaN(Date.parse(v)), "Data inválida.");
+
+export const dataOpcional = z
+  .string()
+  .trim()
+  .refine((v) => v === "" || (/^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v))), "Data inválida.")
+  .transform((v) => (v === "" ? null : v));
