@@ -90,7 +90,7 @@ export default async function Pagina({ searchParams }: PageProps<"/obras">) {
             {data.map((o) => {
               const est = ESTADOS_OBRA[o.estado ?? "em_curso"];
               return (
-                <tr key={o.id} className="hover:bg-slate-50">
+                <tr key={o.id} className="hover:bg-blue-50/40">
                   <Td className="whitespace-nowrap">
                     <Link href={`/obras/${o.id}`} className="text-blue-800 hover:underline">
                       {o.codigo}

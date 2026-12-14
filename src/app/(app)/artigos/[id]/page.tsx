@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { exigirSessao } from "@/lib/auth";
 import { buscarTodos } from "@/lib/supabase/paginar";
 import { idValido } from "@/lib/validacao";
-import { valorDecimalInput } from "@/lib/formatos";
+import { formatarData, valorDecimalInput } from "@/lib/formatos";
 import { ordenarArvore } from "@/features/familias/arvore";
 import { AcoesRegisto } from "@/components/acoes-registo";
 import { MensagemOk } from "@/components/mensagem-ok";
@@ -62,10 +62,15 @@ export default async function Pagina({ params, searchParams }: PageProps<"/artig
             }}
             opcoesFamilia={opcoesFamilia}
             novo={false}
+            ajudaPreco={
+              artigo.preco_venda_revisto_em
+                ? `Definido ou confirmado em ${formatarData(artigo.preco_venda_revisto_em)}. Alterar não muda vendas já registadas.`
+                : "Opcional. Sugerido ao lançar o artigo numa compra. Alterar não muda vendas já registadas."
+            }
           />
         </Cartao>
 
-        <Cartao titulo="Referências dos fornecedores">
+        <Cartao tom="violeta" titulo="Referências dos fornecedores">
           <p className="mb-4 text-sm text-slate-600">
             O código que cada fornecedor usa para este artigo. Facilita encontrar o artigo ao lançar compras.
           </p>
@@ -106,7 +111,7 @@ export default async function Pagina({ params, searchParams }: PageProps<"/artig
           )}
         </Cartao>
 
-        <Cartao titulo="Gestão do registo">
+        <Cartao tom="cinza" titulo="Gestão do registo">
           <AcoesRegisto
             nomeRegisto={artigo.codigo}
             arquivado={artigo.arquivado}

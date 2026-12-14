@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
+import { Icone, type NomeIcone } from "@/components/icones";
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
@@ -10,7 +11,7 @@ const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).jo
 type Variante = "primario" | "secundario" | "perigo" | "discreto";
 
 const estilosBotao: Record<Variante, string> = {
-  primario: "bg-blue-700 text-white hover:bg-blue-800 focus-visible:outline-blue-700",
+  primario: "bg-blue-600 text-white shadow-sm hover:bg-blue-700 focus-visible:outline-blue-600",
   secundario: "bg-white text-slate-800 ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus-visible:outline-slate-500",
   perigo: "bg-white text-red-700 ring-1 ring-inset ring-red-300 hover:bg-red-50 focus-visible:outline-red-600",
   discreto: "text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus-visible:outline-slate-500",
@@ -48,17 +49,74 @@ export function CabecalhoPagina({ titulo, descricao, acoes }: { titulo: string; 
   );
 }
 
-export function Cartao({ titulo, acoes, children, className }: { titulo?: string; acoes?: ReactNode; children: ReactNode; className?: string }) {
+export type Tom = "azul" | "verde" | "vermelho" | "ambar" | "violeta" | "ciano" | "cinza";
+
+const TONS: Record<Tom, { barra: string; chip: string }> = {
+  azul: { barra: "bg-blue-600", chip: "bg-blue-50 text-blue-700 ring-blue-200" },
+  verde: { barra: "bg-emerald-600", chip: "bg-emerald-50 text-emerald-700 ring-emerald-200" },
+  vermelho: { barra: "bg-red-600", chip: "bg-red-50 text-red-700 ring-red-200" },
+  ambar: { barra: "bg-amber-500", chip: "bg-amber-50 text-amber-700 ring-amber-200" },
+  violeta: { barra: "bg-violet-600", chip: "bg-violet-50 text-violet-700 ring-violet-200" },
+  ciano: { barra: "bg-cyan-600", chip: "bg-cyan-50 text-cyan-700 ring-cyan-200" },
+  cinza: { barra: "bg-slate-400", chip: "bg-slate-100 text-slate-700 ring-slate-200" },
+};
+
+export function Cartao({
+  titulo,
+  acoes,
+  children,
+  className,
+  tom = "azul",
+}: {
+  titulo?: ReactNode;
+  acoes?: ReactNode;
+  children: ReactNode;
+  className?: string;
+  tom?: Tom;
+}) {
   return (
-    <section className={cx("rounded-lg border border-slate-200 bg-white shadow-sm", className)}>
+    <section className={cx("rounded-xl border border-slate-200 bg-white shadow-sm", className)}>
       {(titulo || acoes) && (
-        <header className="flex items-center justify-between gap-4 border-b border-slate-200 px-5 py-3">
-          {titulo && <h2 className="text-base font-semibold text-slate-900">{titulo}</h2>}
+        <header className="flex items-center justify-between gap-4 rounded-t-xl border-b border-slate-200 bg-slate-50/70 px-5 py-3">
+          {titulo && (
+            <h2 className="flex items-center gap-2.5 text-base font-semibold text-slate-900">
+              <span aria-hidden="true" className={cx("h-5 w-1 shrink-0 rounded-full", TONS[tom].barra)} />
+              {titulo}
+            </h2>
+          )}
           {acoes}
         </header>
       )}
       <div className="p-5">{children}</div>
     </section>
+  );
+}
+
+/** Número de destaque (custo, venda, lucro…), com ícone colorido. */
+export function Indicador({
+  rotulo,
+  valor,
+  icone,
+  tom = "azul",
+  detalhe,
+}: {
+  rotulo: string;
+  valor: ReactNode;
+  icone: NomeIcone;
+  tom?: Tom;
+  detalhe?: ReactNode;
+}) {
+  return (
+    <div className="flex items-start gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <span className={cx("flex size-10 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset", TONS[tom].chip)}>
+        <Icone nome={icone} className="size-5" />
+      </span>
+      <div className="min-w-0">
+        <p className="text-sm font-medium text-slate-500">{rotulo}</p>
+        <p className="mt-0.5 text-2xl font-semibold tabular-nums text-slate-900">{valor}</p>
+        {detalhe && <p className="mt-0.5 text-xs text-slate-500">{detalhe}</p>}
+      </div>
+    </div>
   );
 }
 
@@ -84,7 +142,7 @@ export function Distintivo({ cor = "cinza", children }: { cor?: "cinza" | "verde
     amarelo: "bg-amber-100 text-amber-900",
     azul: "bg-blue-100 text-blue-800",
   }[cor];
-  return <span className={cx("inline-flex rounded-full px-2 py-0.5 text-xs font-medium", estilos)}>{children}</span>;
+  return <span className={cx("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap", estilos)}>{children}</span>;
 }
 
 export function Vazio({ children }: { children: ReactNode }) {
@@ -97,7 +155,7 @@ export function Vazio({ children }: { children: ReactNode }) {
 
 export function Tabela({ children }: { children: ReactNode }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
       <table className="min-w-full divide-y divide-slate-200 text-sm">{children}</table>
     </div>
   );
@@ -105,7 +163,7 @@ export function Tabela({ children }: { children: ReactNode }) {
 
 export function Th({ children, direita, className }: { children?: ReactNode; direita?: boolean; className?: string }) {
   return (
-    <th scope="col" className={cx("bg-slate-50 px-3 py-2.5 font-medium whitespace-nowrap text-slate-600", direita ? "text-right" : "text-left", className)}>
+    <th scope="col" className={cx("border-b border-slate-200 bg-slate-100 px-3 py-2.5 font-semibold whitespace-nowrap text-slate-700", direita ? "text-right" : "text-left", className)}>
       {children}
     </th>
   );

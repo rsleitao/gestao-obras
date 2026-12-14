@@ -292,6 +292,75 @@ select pg_temp.deve_falhar($q$select * from public.v_compras$q$, 'anon lê v_com
 reset role;
 
 -- =============================================================================
+-- Revisão de preços dos artigos
+-- =============================================================================
+set role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","aal":"aal2"}', false); end $$;
+
+insert into public.artigos (id, descricao, familia_id) values
+  ('40000000-0000-0000-0000-0000000000f1', 'Interruptor (preços)', '30000000-0000-0000-0000-000000000002');
+select pg_temp.igual(
+  (select count(*) from public.artigos where id = '40000000-0000-0000-0000-0000000000f1' and preco_venda_revisto_em is null),
+  1, 'artigo sem preço não tem data de revisão');
+update public.artigos set preco_venda_habitual = 5 where id = '40000000-0000-0000-0000-0000000000f1';
+select pg_temp.igual(
+  (select count(*) from public.artigos where id = '40000000-0000-0000-0000-0000000000f1' and preco_venda_revisto_em between now() - interval '1 minute' and now()),
+  1, 'definir preço marca a revisão');
+-- Não é possível forjar uma data de revisão (antiga ou futura).
+update public.artigos set preco_venda_revisto_em = '2020-01-01' where id = '40000000-0000-0000-0000-0000000000f1';
+select pg_temp.igual(
+  (select count(*) from public.artigos where id = '40000000-0000-0000-0000-0000000000f1' and preco_venda_revisto_em between now() - interval '1 minute' and now()),
+  1, 'data de revisão é sempre o momento atual');
+update public.artigos set preco_venda_habitual = null where id = '40000000-0000-0000-0000-0000000000f1';
+select pg_temp.igual(
+  (select count(*) from public.artigos where id = '40000000-0000-0000-0000-0000000000f1' and preco_venda_revisto_em is null),
+  1, 'retirar o preço retira a data de revisão');
+update public.artigos set preco_venda_habitual = 5 where id = '40000000-0000-0000-0000-0000000000f1';
+
+-- Último custo e custo na revisão (simula uma revisão feita antes da 2.ª compra)
+insert into public.compras (id, fornecedor_id, data, documento) values
+  ('60000000-0000-0000-0000-0000000000f1', '10000000-0000-0000-0000-00000000000a', '2026-11-01', 'FT P1'),
+  ('60000000-0000-0000-0000-0000000000f2', '10000000-0000-0000-0000-00000000000b', '2026-11-20', 'FT P2');
+insert into public.materiais (id, obra_id, artigo_id, compra_id, quantidade, custo_unitario, desconto_pct, preco_venda_unitario, criado_em) values
+  ('70000000-0000-0000-0000-0000000000f1', '50000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-0000000000f1',
+   '60000000-0000-0000-0000-0000000000f1', 10, 3.00, 0, 4.00, now() - interval '20 days'),
+  ('70000000-0000-0000-0000-0000000000f2', '50000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-0000000000f1',
+   '60000000-0000-0000-0000-0000000000f2', 10, 4.00, 10, null, now() + interval '1 day');
+select pg_temp.igual((select ultimo_custo from public.v_artigos_precos where id = '40000000-0000-0000-0000-0000000000f1'),
+  3.6000, 'último custo = compra mais recente com desconto (4 × 0,9)');
+select pg_temp.igual((select custo_na_revisao from public.v_artigos_precos where id = '40000000-0000-0000-0000-0000000000f1'),
+  3.0000, 'custo conhecido na altura da revisão');
+select pg_temp.igual((select margem_pct_atual from public.v_artigos_precos where id = '40000000-0000-0000-0000-0000000000f1'),
+  28.0, 'margem atual (5 − 3,6) / 5');
+
+-- Alterar o preço habitual não mexe em vendas já registadas
+update public.artigos set preco_venda_habitual = 9 where id = '40000000-0000-0000-0000-0000000000f1';
+select pg_temp.igual((select preco_venda_unitario from public.materiais where id = '70000000-0000-0000-0000-0000000000f1'),
+  4.0000, 'preço de venda já registado mantém-se');
+select pg_temp.igual((select count(*) from public.materiais where id = '70000000-0000-0000-0000-0000000000f2' and preco_venda_unitario is null),
+  1, 'linha sem preço continua sem preço');
+
+-- Definições: linha única, só se altera o intervalo, com limites
+select pg_temp.igual((select meses_rever_precos from public.definicoes), 6, 'intervalo de revisão por omissão (meses)');
+update public.definicoes set meses_rever_precos = 3;
+select pg_temp.igual((select meses_rever_precos from public.definicoes), 3, 'intervalo de revisão alterado');
+select pg_temp.deve_falhar($q$update public.definicoes set meses_rever_precos = 0$q$, 'intervalo de 0 meses');
+select pg_temp.deve_falhar($q$insert into public.definicoes default values$q$, 'segunda linha de definições');
+select pg_temp.deve_falhar($q$delete from public.definicoes$q$, 'apagar definições');
+select pg_temp.deve_falhar($q$update public.definicoes set unica = false$q$, 'alterar coluna protegida das definições');
+reset role;
+
+set role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","aal":"aal1"}', false); end $$;
+select pg_temp.igual((select count(*) from public.definicoes), 0, 'sem 2FA não lê definições');
+select pg_temp.igual((select count(*) from public.v_artigos_precos), 0, 'sem 2FA não lê preços');
+reset role;
+set role anon;
+select pg_temp.deve_falhar($q$select * from public.definicoes$q$, 'anon lê definições');
+select pg_temp.deve_falhar($q$select * from public.v_artigos_precos$q$, 'anon lê preços');
+reset role;
+
+-- =============================================================================
 -- Utilizador de backup: lê tudo (incluindo a conta com 2FA), não altera nada
 -- =============================================================================
 select pg_temp.igual(

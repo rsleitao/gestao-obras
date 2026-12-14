@@ -45,6 +45,7 @@ export type Database = {
           arquivado: boolean;
           criado_em: string;
           atualizado_em: string;
+          preco_venda_revisto_em: string | null;
         };
         Insert: {
           id?: string;
@@ -58,6 +59,7 @@ export type Database = {
           arquivado?: boolean;
           criado_em?: string;
           atualizado_em?: string;
+          preco_venda_revisto_em?: string | null;
         };
         Update: {
           id?: string;
@@ -71,6 +73,7 @@ export type Database = {
           arquivado?: boolean;
           criado_em?: string;
           atualizado_em?: string;
+          preco_venda_revisto_em?: string | null;
         };
         Relationships: [];
       };
@@ -175,6 +178,30 @@ export type Database = {
           data?: string;
           documento?: string | null;
           notas?: string | null;
+          criado_em?: string;
+          atualizado_em?: string;
+        };
+        Relationships: [];
+      };
+      definicoes: {
+        Row: {
+          id: string;
+          unica: boolean;
+          meses_rever_precos: number;
+          criado_em: string;
+          atualizado_em: string;
+        };
+        Insert: {
+          id?: string;
+          unica?: boolean;
+          meses_rever_precos?: number;
+          criado_em?: string;
+          atualizado_em?: string;
+        };
+        Update: {
+          id?: string;
+          unica?: boolean;
+          meses_rever_precos?: number;
           criado_em?: string;
           atualizado_em?: string;
         };
@@ -440,6 +467,24 @@ export type Database = {
       };
     };
     Views: {
+      v_artigos_precos: {
+        Row: {
+          id: string | null;
+          codigo: string | null;
+          descricao: string | null;
+          unidade: string | null;
+          familia_id: string | null;
+          arquivado: boolean | null;
+          preco_venda_habitual: number | null;
+          preco_venda_revisto_em: string | null;
+          ultimo_custo: number | null;
+          ultimo_custo_data: string | null;
+          ultimo_fornecedor_nome: string | null;
+          custo_na_revisao: number | null;
+          margem_pct_atual: number | null;
+        };
+        Relationships: [];
+      };
       v_compras: {
         Row: {
           id: string | null;

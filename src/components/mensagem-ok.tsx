@@ -8,6 +8,8 @@ const MENSAGENS: Record<string, string> = {
   sobra: "Sobra registada.",
   sobra_anulada: "Sobra anulada.",
   compra: "Compra registada.",
+  preco: "Preço guardado. As vendas já registadas mantêm o preço com que foram feitas.",
+  preco_mantido: "Preço confirmado. Volta a ser lembrado no fim do próximo intervalo.",
 };
 
 /** Mensagem de confirmação após redirecionamento (?ok=...). */

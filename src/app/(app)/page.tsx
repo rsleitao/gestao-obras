@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { exigirSessao } from "@/lib/auth";
 import { ESTADOS_OBRA, formatarEuro, formatarPercentagem } from "@/lib/formatos";
-import { CabecalhoPagina, Cartao, Distintivo, LinkBotao, Tabela, Td, Th, Vazio } from "@/components/ui";
+import { CabecalhoPagina, Cartao, Distintivo, Indicador, LinkBotao, Tabela, Td, Th, Vazio } from "@/components/ui";
+import { Icone, type NomeIcone } from "@/components/icones";
+import { artigosARever, mesesRevisao } from "@/features/precos/revisao";
 import { CorLucro } from "./obras/componentes";
 
 export default async function PaginaInicio() {
@@ -11,7 +13,7 @@ export default async function PaginaInicio() {
     const { count } = await supabase.from(tabela).select("id", { count: "exact", head: true }).eq("arquivado", false);
     return count ?? 0;
   };
-  const [fornecedores, clientes, artigos, familias, obrasR] = await Promise.all([
+  const [fornecedores, clientes, artigos, familias, obrasR, aRever] = await Promise.all([
     contar("fornecedores"),
     contar("clientes"),
     contar("artigos"),
@@ -22,15 +24,24 @@ export default async function PaginaInicio() {
       .eq("arquivado", false)
       .in("estado", ["orcamento", "em_curso"])
       .order("codigo", { ascending: false })
-      .limit(20),
+      .limit(200),
+    mesesRevisao(supabase).then((m) => artigosARever(supabase, m)),
   ]);
   if (obrasR.error) throw new Error("Erro ao carregar obras.");
 
-  const cartoes = [
-    { href: "/fornecedores", titulo: "Fornecedores", valor: fornecedores },
-    { href: "/clientes", titulo: "Clientes", valor: clientes },
-    { href: "/artigos", titulo: "Artigos", valor: artigos },
-    { href: "/familias", titulo: "Famílias", valor: familias },
+  const obras = obrasR.data;
+  const emCurso = obras.filter((o) => o.estado === "em_curso");
+  const soma = (v: (number | null)[]) => Math.round(v.reduce<number>((t, x) => t + (x ?? 0), 0) * 100) / 100;
+  const vendaEmCurso = soma(emCurso.map((o) => o.venda_total));
+  const lucroEmCurso = soma(emCurso.map((o) => o.lucro));
+  const semPreco = obras.reduce((t, o) => t + (o.linhas_sem_preco ?? 0), 0);
+  const precosUrgentes = aRever.filter((a) => a.motivos.includes("abaixo_custo") || a.motivos.includes("custo_subiu")).length;
+
+  const cartoes: { href: string; titulo: string; valor: number; icone: NomeIcone; cor: string }[] = [
+    { href: "/fornecedores", titulo: "Fornecedores", valor: fornecedores, icone: "fornecedores", cor: "bg-violet-50 text-violet-700" },
+    { href: "/clientes", titulo: "Clientes", valor: clientes, icone: "clientes", cor: "bg-cyan-50 text-cyan-700" },
+    { href: "/artigos", titulo: "Artigos", valor: artigos, icone: "artigos", cor: "bg-blue-50 text-blue-700" },
+    { href: "/familias", titulo: "Famílias", valor: familias, icone: "familias", cor: "bg-amber-50 text-amber-700" },
   ];
 
   return (
@@ -47,8 +58,35 @@ export default async function PaginaInicio() {
         }
       />
       <div className="space-y-6">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <Indicador
+            rotulo="Obras em curso"
+            icone="obras"
+            tom="azul"
+            valor={emCurso.length}
+            detalhe={`${obras.length - emCurso.length} em orçamento`}
+          />
+          <Indicador rotulo="Venda das obras em curso" icone="euro" tom="violeta" valor={formatarEuro(vendaEmCurso)} detalhe="Sem IVA" />
+          <Indicador
+            rotulo="Lucro das obras em curso"
+            icone="lucro"
+            tom={lucroEmCurso < 0 ? "vermelho" : "verde"}
+            valor={<CorLucro valor={lucroEmCurso}>{formatarEuro(lucroEmCurso)}</CorLucro>}
+            detalhe={semPreco > 0 ? `Incompleto: ${semPreco} linha(s) sem preço de venda` : "Todas as linhas têm preço"}
+          />
+          <Link href="/artigos/precos" className="rounded-xl transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-blue-600">
+            <Indicador
+              rotulo="Preços a rever"
+              icone="precos"
+              tom={aRever.length > 0 ? "ambar" : "verde"}
+              valor={aRever.length}
+              detalhe={precosUrgentes > 0 ? `${precosUrgentes} com custo acima ou a subir` : aRever.length > 0 ? "Ver lista" : "Tudo em dia"}
+            />
+          </Link>
+        </div>
+
         <Cartao titulo="Obras em curso e em orçamento">
-          {obrasR.data.length === 0 ? (
+          {obras.length === 0 ? (
             <Vazio>Sem obras ativas.</Vazio>
           ) : (
             <Tabela>
@@ -63,12 +101,12 @@ export default async function PaginaInicio() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {obrasR.data.map((o) => {
+                {obras.slice(0, 20).map((o) => {
                   const est = ESTADOS_OBRA[o.estado ?? "em_curso"];
                   return (
-                    <tr key={o.id} className="hover:bg-slate-50">
+                    <tr key={o.id} className="hover:bg-blue-50/40">
                       <Td>
-                        <Link href={`/obras/${o.id}`} className="text-blue-800 hover:underline">
+                        <Link href={`/obras/${o.id}`} className="font-medium text-blue-700 hover:underline">
                           {o.codigo} · {o.nome}
                         </Link>{" "}
                         {o.estado !== "em_curso" && <Distintivo cor={est.cor}>{est.texto}</Distintivo>}
@@ -94,9 +132,16 @@ export default async function PaginaInicio() {
         </Cartao>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {cartoes.map((c) => (
-            <Link key={c.href} href={c.href} className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm transition-colors hover:border-blue-300">
-              <p className="text-sm text-slate-600">{c.titulo}</p>
-              <p className="mt-1 text-3xl font-semibold tabular-nums text-slate-900">{c.valor}</p>
+            <Link
+              key={c.href}
+              href={c.href}
+              className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm transition-colors hover:border-blue-300"
+            >
+              <span className={`flex size-9 items-center justify-center rounded-lg ${c.cor}`}>
+                <Icone nome={c.icone} className="size-5" />
+              </span>
+              <span className="text-sm text-slate-600">{c.titulo}</span>
+              <span className="ml-auto text-xl font-semibold tabular-nums text-slate-900">{c.valor}</span>
             </Link>
           ))}
         </div>

@@ -54,7 +54,7 @@ export default async function Pagina({ searchParams }: PageProps<"/familias">) {
           </thead>
           <tbody className="divide-y divide-slate-100">
             {lista.map((f) => (
-              <tr key={f.id} className="hover:bg-slate-50">
+              <tr key={f.id} className="hover:bg-blue-50/40">
                 <Td>
                   <span className="inline-block">
                     <span className="text-slate-300">{"— ".repeat(f.nivel)}</span>

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { exigirSessao } from "@/lib/auth";
 import { descendentes, ordenarArvore } from "@/features/familias/arvore";
-import { formatarPreco, UNIDADES_ARTIGO } from "@/lib/formatos";
+import { formatarData, formatarPreco, UNIDADES_ARTIGO } from "@/lib/formatos";
 import { idValido, termoPesquisa } from "@/lib/validacao";
 import { MensagemOk } from "@/components/mensagem-ok";
 import {
@@ -40,7 +40,7 @@ export default async function Pagina({ searchParams }: PageProps<"/artigos">) {
 
   let consulta = supabase
     .from("artigos")
-    .select("id, codigo, descricao, familia_id, unidade, iva_taxa, preco_venda_habitual, arquivado", { count: "exact" })
+    .select("id, codigo, descricao, familia_id, unidade, iva_taxa, preco_venda_habitual, preco_venda_revisto_em, arquivado", { count: "exact" })
     .order("codigo")
     .range((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA - 1);
   if (!arquivados) consulta = consulta.eq("arquivado", false);
@@ -52,7 +52,15 @@ export default async function Pagina({ searchParams }: PageProps<"/artigos">) {
 
   return (
     <>
-      <CabecalhoPagina titulo="Artigos" descricao="Catálogo interno. Cada artigo tem um código próprio, qualquer que seja o fornecedor." acoes={<LinkBotao href="/artigos/novo">Novo artigo</LinkBotao>} />
+      <CabecalhoPagina titulo="Artigos" descricao="Catálogo interno. Cada artigo tem um código próprio, qualquer que seja o fornecedor." acoes={
+          <>
+            <LinkBotao variante="secundario" href="/artigos/precos">
+              Preços a rever
+            </LinkBotao>
+            <LinkBotao href="/artigos/novo">Novo artigo</LinkBotao>
+          </>
+        }
+      />
       <MensagemOk ok={params.ok} />
       <BarraPesquisa
         q={q}
@@ -88,11 +96,12 @@ export default async function Pagina({ searchParams }: PageProps<"/artigos">) {
               <Th>Unid.</Th>
               <Th direita>IVA</Th>
               <Th direita>Preço venda</Th>
+              <Th>Revisto em</Th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {data.map((a) => (
-              <tr key={a.id} className="hover:bg-slate-50">
+              <tr key={a.id} className="hover:bg-blue-50/40">
                 <Td className="whitespace-nowrap">
                   <Link href={`/artigos/${a.id}`} className="text-blue-800 hover:underline">
                     {a.codigo}
@@ -105,6 +114,7 @@ export default async function Pagina({ searchParams }: PageProps<"/artigos">) {
                 <Td><abbr title={UNIDADES_ARTIGO[a.unidade as keyof typeof UNIDADES_ARTIGO]} className="no-underline">{a.unidade}</abbr></Td>
                 <Td direita>{a.iva_taxa}%</Td>
                 <Td direita>{formatarPreco(a.preco_venda_habitual)}</Td>
+                <Td className="whitespace-nowrap text-slate-600">{formatarData(a.preco_venda_revisto_em)}</Td>
               </tr>
             ))}
           </tbody>

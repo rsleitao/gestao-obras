@@ -1,4 +1,5 @@
 import { exigirSessao } from "@/lib/auth";
+import { Icone } from "@/components/icones";
 import { sair } from "../login/acoes";
 import { Navegacao } from "./navegacao";
 
@@ -7,16 +8,22 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
 
   return (
     <div className="min-h-screen lg:flex">
-      <aside className="border-b border-slate-200 bg-white lg:fixed lg:inset-y-0 lg:w-60 lg:border-r lg:border-b-0">
+      <aside className="bg-slate-900 lg:fixed lg:inset-y-0 lg:w-60">
         <div className="flex h-full flex-col">
-          <div className="px-5 py-4 text-base font-semibold text-slate-900">Gestão de Obras</div>
+          <div className="flex items-center gap-3 px-5 py-5">
+            <span className="flex size-9 items-center justify-center rounded-lg bg-gradient-to-br from-blue-500 to-blue-700 text-white shadow">
+              <Icone nome="obras" className="size-5" />
+            </span>
+            <span className="text-base font-semibold text-white">Gestão de Obras</span>
+          </div>
           <Navegacao />
-          <div className="mt-auto hidden border-t border-slate-200 px-5 py-4 lg:block">
-            <p className="truncate text-xs text-slate-500" title={utilizador.email}>
+          <div className="mt-auto hidden border-t border-white/10 px-5 py-4 lg:block">
+            <p className="truncate text-xs text-slate-400" title={utilizador.email}>
               {utilizador.email}
             </p>
             <form action={sair}>
-              <button type="submit" className="mt-1 text-sm text-slate-600 hover:text-slate-900">
+              <button type="submit" className="mt-2 flex items-center gap-2 text-sm text-slate-300 hover:text-white">
+                <Icone nome="sair" className="size-4" />
                 Terminar sessão
               </button>
             </form>

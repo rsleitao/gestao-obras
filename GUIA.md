@@ -36,6 +36,16 @@ O material comprado fica logo na obra. Não há armazém nem stock.
 Na página da obra, tabela **Material**: preencher a coluna **Venda un.** e carregar em **Guardar preços de venda** (guarda tudo de uma vez).
 - As linhas **a amarelo** ainda não têm preço. Enquanto existirem, o lucro da obra está incompleto.
 
+### Preços de venda habituais e revisão
+Cada artigo guarda um **preço de venda habitual**. Ao registar uma compra, esse preço é sugerido automaticamente em cada linha.
+- **Mudar o preço habitual nunca altera vendas já registadas.** Cada linha de material guarda o preço com que foi vendida.
+- **Artigos → Preços a rever** (o número também aparece no Início) lista os artigos que precisam de atenção:
+  - **Abaixo do custo**: o preço é inferior ao último custo de compra;
+  - **Custo subiu**: comprou-se mais caro desde a última revisão. Aparece o preço que mantém a mesma margem;
+  - **Revisão antiga**: o preço não é revisto há mais do que o intervalo escolhido nessa página (6 meses por omissão);
+  - **Sem preço**.
+- Em cada linha: **Guardar** um preço novo, ou **Manter** o atual (o aviso volta no fim do próximo intervalo).
+
 ### 5. Mão de obra, deslocações e subempreitadas
 Na página da obra, quadro **Mão de obra, deslocações e outros → + Adicionar**: escolher o tipo, a quantidade (ex.: horas ou km), o custo e o preço cobrado ao cliente.
 

@@ -31,9 +31,14 @@ fi
 # session_replication_role = replica: não dispara triggers (auditoria, códigos
 # automáticos, recálculos) nem valida chaves estrangeiras durante a carga,
 # para os dados ficarem exatamente iguais ao original.
+# Linhas criadas pelas próprias migrações (ex.: definições por omissão) são
+# substituídas pelas do backup; um backup anterior a essa migração recebe as
+# definições por omissão.
 "${PSQL[@]}" --single-transaction \
   -c "set session_replication_role = replica" \
-  -f "$TMP/dados.sql" >/dev/null
+  -c "delete from public.definicoes" \
+  -f "$TMP/dados.sql" \
+  -c "insert into public.definicoes (unica) select true where not exists (select 1 from public.definicoes)" >/dev/null
 
 falhas=0
 while IFS='|' read -r tabela esperado; do

@@ -72,7 +72,7 @@ export default async function Pagina({ searchParams }: PageProps<"/relatorios/pr
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {artigos.map((a) => (
-                  <tr key={a.id} className="hover:bg-slate-50">
+                  <tr key={a.id} className="hover:bg-blue-50/40">
                     <Td className="whitespace-nowrap">
                       <Link href={`/relatorios/precos?artigo=${a.id}`} className="text-blue-800 hover:underline">
                         {a.codigo}

@@ -17,11 +17,13 @@ export function FormularioArtigo({
   valoresIniciais,
   opcoesFamilia,
   novo,
+  ajudaPreco = "Opcional. Sugerido ao lançar o artigo numa obra.",
 }: {
   acao: (anterior: EstadoFormulario, formData: FormData) => Promise<EstadoFormulario>;
   valoresIniciais: Valores;
   opcoesFamilia: { valor: string; texto: string }[];
   novo: boolean;
+  ajudaPreco?: string;
 }) {
   const [estado, acaoForm] = useActionState(acao, estadoInicial);
   const v = (c: keyof Valores) => estado.valores?.[c] ?? valoresIniciais[c] ?? "";
@@ -51,7 +53,7 @@ export function FormularioArtigo({
           placeholder="0,00"
           defaultValue={v("preco_venda_habitual")}
           erros={e("preco_venda_habitual")}
-          ajuda="Opcional. Sugerido ao lançar o artigo numa obra."
+          ajuda={ajudaPreco}
         />
         <CampoTexto rotulo="Notas" nome="notas" maxLength={2000} defaultValue={v("notas")} erros={e("notas")} className="sm:col-span-2" />
       </div>

@@ -6,7 +6,7 @@ import { buscarTodos } from "@/lib/supabase/paginar";
 import { idValido } from "@/lib/validacao";
 import { formatarData, formatarEuro, formatarNumero, formatarPreco } from "@/lib/formatos";
 import { MensagemOk } from "@/components/mensagem-ok";
-import { CabecalhoPagina, Cartao, LinkBotao, Tabela, Td, Th } from "@/components/ui";
+import { CabecalhoPagina, Cartao, Indicador, LinkBotao, Tabela, Td, Th } from "@/components/ui";
 import { BotaoAnular } from "@/components/botao-acao";
 import { eliminarCompra, eliminarLinha } from "../acoes";
 
@@ -26,6 +26,20 @@ export default async function Pagina({ params, searchParams }: PageProps<"/compr
   const c = compraR.data;
   if (!c) notFound();
 
+  // Referência que o fornecedor desta compra usa para cada artigo.
+  const artigoIds = [...new Set(linhasR.linhas.map((l) => l.artigo_id).filter((v): v is string => v != null))];
+  const referencias = new Map<string, string[]>();
+  if (artigoIds.length && c.fornecedor_id) {
+    const { data, error } = await supabase
+      .from("artigo_referencias")
+      .select("artigo_id, referencia")
+      .eq("fornecedor_id", c.fornecedor_id)
+      .in("artigo_id", artigoIds)
+      .order("referencia");
+    if (error) throw new Error("Erro ao carregar referências.");
+    for (const r of data) referencias.set(r.artigo_id, [...(referencias.get(r.artigo_id) ?? []), r.referencia]);
+  }
+
   const obraIds = [...new Set(linhasR.linhas.map((l) => l.obra_id).filter((v): v is string => v != null))];
   const obras = new Map<string, string>();
   if (obraIds.length) {
@@ -38,14 +52,6 @@ export default async function Pagina({ params, searchParams }: PageProps<"/compr
     <>
       <CabecalhoPagina
         titulo={`Compra ${c.documento ?? "sem documento"}`}
-        descricao={
-          <>
-            <Link href={`/fornecedores/${c.fornecedor_id}`} className="hover:underline">
-              {c.fornecedor_nome}
-            </Link>{" "}
-            · {formatarData(c.data)} · total {formatarEuro(c.total)}
-          </>
-        }
         acoes={
           <>
             <LinkBotao variante="secundario" href={`/compras/${id}/editar`}>
@@ -57,11 +63,39 @@ export default async function Pagina({ params, searchParams }: PageProps<"/compr
       />
       <MensagemOk ok={ok} />
 
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Indicador
+          rotulo="Fornecedor"
+          icone="fornecedores"
+          tom="violeta"
+          valor={
+            <Link href={`/fornecedores/${c.fornecedor_id}`} className="line-clamp-2 block text-base leading-snug text-blue-700 hover:underline" title={c.fornecedor_nome ?? undefined}>
+              {c.fornecedor_nome}
+            </Link>
+          }
+        />
+        <Indicador rotulo="Data" icone="calendario" tom="ciano" valor={<span className="text-lg">{formatarData(c.data)}</span>} />
+        <Indicador
+          rotulo="Documento"
+          icone="documento"
+          tom="cinza"
+          valor={<span className="text-lg">{c.documento ?? "—"}</span>}
+        />
+        <Indicador
+          rotulo="Total (sem IVA)"
+          icone="euro"
+          tom="ambar"
+          valor={formatarEuro(c.total)}
+          detalhe={`${linhasR.linhas.length} linha(s)`}
+        />
+      </div>
+
       <div className="space-y-6">
         <Tabela>
           <thead>
             <tr>
               <Th>Código</Th>
+              <Th>Ref. fornecedor</Th>
               <Th>Artigo</Th>
               <Th>Obra</Th>
               <Th direita>Qtd.</Th>
@@ -74,11 +108,18 @@ export default async function Pagina({ params, searchParams }: PageProps<"/compr
           </thead>
           <tbody className="divide-y divide-slate-100">
             {linhasR.linhas.map((l) => (
-              <tr key={l.id}>
+              <tr key={l.id} className="hover:bg-blue-50/40">
                 <Td className="whitespace-nowrap">
-                  <Link href={`/compras/${id}/linhas/${l.id}`} className="text-blue-800 hover:underline">
+                  <Link href={`/compras/${id}/linhas/${l.id}`} className="font-medium text-blue-700 hover:underline">
                     {l.artigo_codigo}
                   </Link>
+                </Td>
+                <Td className="whitespace-nowrap">
+                  {referencias.get(l.artigo_id ?? "")?.join(", ") ?? (
+                    <Link href={`/artigos/${l.artigo_id}`} className="text-slate-400 hover:text-blue-700 hover:underline" title="Adicionar a referência deste fornecedor no artigo">
+                      + adicionar
+                    </Link>
+                  )}
                 </Td>
                 <Td>
                   {l.artigo_descricao}
@@ -109,12 +150,12 @@ export default async function Pagina({ params, searchParams }: PageProps<"/compr
         </Tabela>
 
         {c.notas && (
-          <Cartao titulo="Notas">
+          <Cartao tom="cinza" titulo="Notas">
             <p className="text-sm whitespace-pre-line text-slate-700">{c.notas}</p>
           </Cartao>
         )}
 
-        <Cartao titulo="Eliminar compra">
+        <Cartao tom="vermelho" titulo="Eliminar compra">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-slate-600">Elimina a compra e todas as linhas (o material sai das obras).</p>
             <BotaoAnular acao={eliminarCompra.bind(null, id)} mensagem="Eliminar esta compra e todas as linhas? Não pode ser desfeito." texto="Eliminar compra" perigo />

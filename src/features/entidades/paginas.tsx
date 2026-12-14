@@ -70,7 +70,7 @@ export async function ListaEntidades({ tabela, searchParams }: { tabela: TabelaE
           </thead>
           <tbody className="divide-y divide-slate-100">
             {data.map((r) => (
-              <tr key={r.id} className="hover:bg-slate-50">
+              <tr key={r.id} className="hover:bg-blue-50/40">
                 <Td>
                   <Link href={`/${tabela}/${r.id}`} className="font-medium text-blue-800 hover:underline">
                     {r.nome}

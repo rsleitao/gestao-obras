@@ -15,9 +15,9 @@ import {
 } from "@/lib/formatos";
 import { MensagemOk } from "@/components/mensagem-ok";
 import { BotaoConfirmar } from "@/components/botoes-formulario";
-import { Alerta, CabecalhoPagina, Cartao, Distintivo, LinkBotao, Tabela, Td, Th, Vazio } from "@/components/ui";
+import { Alerta, CabecalhoPagina, Cartao, Distintivo, Indicador, LinkBotao, Tabela, Td, Th, Vazio } from "@/components/ui";
 import { anularSobra, eliminarCusto, guardarPrecos } from "../acoes";
-import { CorLucro, Indicador } from "../componentes";
+import { CorLucro } from "../componentes";
 import { BotaoAnular } from "@/components/botao-acao";
 import { TabelaMateriais, type LinhaMaterial } from "./precos";
 
@@ -111,10 +111,27 @@ export default async function Pagina({ params, searchParams }: PageProps<"/obras
       <MensagemOk ok={ok} />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Indicador rotulo="Custo" valor={formatarEuro(r.custo_total)} />
-        <Indicador rotulo="Venda" valor={formatarEuro(r.venda_total)} />
-        <Indicador rotulo="Lucro" valor={<CorLucro valor={r.lucro}>{formatarEuro(r.lucro)}</CorLucro>} destaque />
-        <Indicador rotulo="Margem" valor={formatarPercentagem(r.margem_pct)} />
+        <Indicador
+          rotulo="Custo"
+          icone="compras"
+          tom="ambar"
+          valor={formatarEuro(r.custo_total)}
+          detalhe={`Material ${formatarEuro(r.custo_materiais)} · outros ${formatarEuro(r.custo_outros)}`}
+        />
+        <Indicador
+          rotulo="Venda"
+          icone="euro"
+          tom="azul"
+          valor={formatarEuro(r.venda_total)}
+          detalhe={`Material ${formatarEuro(r.venda_materiais)} · outros ${formatarEuro(r.venda_outros)}`}
+        />
+        <Indicador
+          rotulo="Lucro"
+          icone="lucro"
+          tom={n(r.lucro) < 0 ? "vermelho" : "verde"}
+          valor={<CorLucro valor={r.lucro}>{formatarEuro(r.lucro)}</CorLucro>}
+        />
+        <Indicador rotulo="Margem" icone="margem" tom="violeta" valor={formatarPercentagem(r.margem_pct)} />
       </div>
 
       <div className="mb-6 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
@@ -169,6 +186,7 @@ export default async function Pagina({ params, searchParams }: PageProps<"/obras
 
         <div id="custos">
           <Cartao
+            tom="ciano"
             titulo={`Mão de obra, deslocações e outros · custo ${formatarEuro(r.custo_outros)} · venda ${formatarEuro(r.venda_outros)}`}
             acoes={
               !r.arquivado && (
@@ -231,7 +249,7 @@ export default async function Pagina({ params, searchParams }: PageProps<"/obras
         </div>
 
         <div id="sobras">
-          <Cartao titulo="Sobras (informação interna)">
+          <Cartao tom="ambar" titulo="Sobras (informação interna)">
             {sobrasSaida.length === 0 && sobrasEntrada.length === 0 ? (
               <Vazio>Sem sobras registadas. Use “Sobra” numa linha de material para registar o que não foi usado.</Vazio>
             ) : (
