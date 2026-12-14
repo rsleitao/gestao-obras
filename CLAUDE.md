@@ -1,0 +1,34 @@
+@AGENTS.md
+
+# Gestão de Obras — regras do projeto
+
+Aplicação interna (1 utilizador) para controlar custo, venda e lucro por obra.
+Stack: Next.js 16 (App Router, Server Actions) + Supabase (Postgres, Auth) + Vercel.
+Idioma da interface, código de domínio e mensagens: **português de Portugal**.
+
+## Modelo (não mudar sem rever a migração e os testes)
+- Não há armazém/stock. Cada linha de compra é um lote (`materiais`) afeto a uma obra.
+- `artigos` tem código interno próprio; `artigo_referencias` guarda o código de cada fornecedor.
+- Sobras (`sobras`): passam para outra obra (cria lote de destino automaticamente, com o custo
+  efetivo de origem) ou são "outra saída" (interna). Só via tabela `sobras`, nunca direto em `materiais`.
+- Lucro calculado nas vistas `v_materiais` / `v_obras_resumo` (preços sem IVA).
+
+## Segurança (obrigatório)
+- Toda a tabela nova em `public`: RLS ativo + política `(select private.autorizado())`
+  + `revoke` de `anon` + triggers de `atualizado_em` e `auditoria`.
+- `private.autorizado()` exige utilizador em `private.utilizadores_autorizados` E sessão `aal2` (2FA).
+- Vistas sempre `with (security_invoker = true)`.
+- Funções: `set search_path = ''` e nomes qualificados; `security definer` só quando indispensável.
+- Supabase só no servidor (`src/lib/supabase/server.ts`). Nunca `service_role` na app.
+- Cada página/Server Action começa com `exigirSessao()` (`src/lib/auth.ts`).
+- Validar todo o input com zod (`src/lib/validacao.ts`); termos de pesquisa por `termoPesquisa()`.
+- Erros da BD para o utilizador só via `mensagemErro()` (`src/lib/erros.ts`).
+- CSP com nonce em `src/proxy.ts`: não usar `style={...}` inline nem scripts externos.
+
+## Base de dados
+- Alterações = nova migração em `supabase/migrations/` (nunca editar uma já aplicada em produção).
+- Depois de alterar: `npm run db:test` (testes em `supabase/tests/10_testes.sql`, acrescentar casos)
+  e `npm run db:types` (regenera `src/lib/database.types.ts`).
+
+## Antes de dar trabalho por concluído
+`npm run check` e `npm run build` sem erros.

@@ -1,0 +1,114 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { exigirSessao } from "@/lib/auth";
+import { idValido } from "@/lib/validacao";
+import { valorDecimalInput } from "@/lib/formatos";
+import { ordenarArvore } from "@/features/familias/arvore";
+import { AcoesRegisto } from "@/components/acoes-registo";
+import { MensagemOk } from "@/components/mensagem-ok";
+import { BotaoConfirmar } from "@/components/botoes-formulario";
+import { CabecalhoPagina, Cartao, Distintivo, Tabela, Td, Th, Vazio } from "@/components/ui";
+import { adicionarReferencia, arquivarArtigo, atualizarArtigo, eliminarArtigo, removerReferencia } from "../acoes";
+import { FormularioArtigo } from "../formulario";
+import { FormularioReferencia } from "../referencias";
+
+export const metadata: Metadata = { title: "Artigo" };
+
+export default async function Pagina({ params, searchParams }: PageProps<"/artigos/[id]">) {
+  const { id } = await params;
+  const { ok } = await searchParams;
+  if (!idValido(id)) notFound();
+  const { supabase } = await exigirSessao();
+
+  const [artigoR, familiasR, referenciasR, fornecedoresR] = await Promise.all([
+    supabase.from("artigos").select("*").eq("id", id).maybeSingle(),
+    supabase.from("familias").select("id, nome, familia_pai_id, arquivado").order("nome"),
+    supabase.from("artigo_referencias").select("id, fornecedor_id, referencia").eq("artigo_id", id).order("referencia"),
+    supabase.from("fornecedores").select("id, nome, arquivado").order("nome"),
+  ]);
+  if (artigoR.error || familiasR.error || referenciasR.error || fornecedoresR.error) {
+    throw new Error("Erro ao carregar o artigo.");
+  }
+  const artigo = artigoR.data;
+  if (!artigo) notFound();
+
+  const opcoesFamilia = ordenarArvore(familiasR.data)
+    .filter((f) => !f.arquivado || f.id === artigo.familia_id)
+    .map((f) => ({ valor: f.id, texto: f.caminho }));
+  const nomeFornecedor = new Map(fornecedoresR.data.map((f) => [f.id, f.nome]));
+  const opcoesFornecedor = fornecedoresR.data.filter((f) => !f.arquivado).map((f) => ({ valor: f.id, texto: f.nome }));
+
+  return (
+    <>
+      <CabecalhoPagina
+        titulo={`${artigo.codigo} · ${artigo.descricao}`}
+        descricao={artigo.arquivado ? <Distintivo>Arquivado</Distintivo> : undefined}
+      />
+      <MensagemOk ok={ok} />
+      <div className="space-y-6">
+        <Cartao titulo="Dados">
+          <FormularioArtigo
+            acao={atualizarArtigo.bind(null, id)}
+            valoresIniciais={{
+              ...artigo,
+              iva_taxa: String(artigo.iva_taxa),
+              preco_venda_habitual: valorDecimalInput(artigo.preco_venda_habitual),
+            }}
+            opcoesFamilia={opcoesFamilia}
+            novo={false}
+          />
+        </Cartao>
+
+        <Cartao titulo="Referências dos fornecedores">
+          <p className="mb-4 text-sm text-slate-600">
+            O código que cada fornecedor usa para este artigo. Facilita encontrar o artigo ao lançar compras.
+          </p>
+          {referenciasR.data.length === 0 ? (
+            <Vazio>Sem referências registadas.</Vazio>
+          ) : (
+            <div className="mb-5">
+              <Tabela>
+                <thead>
+                  <tr>
+                    <Th>Fornecedor</Th>
+                    <Th>Referência</Th>
+                    <Th />
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {referenciasR.data.map((r) => (
+                    <tr key={r.id}>
+                      <Td>{nomeFornecedor.get(r.fornecedor_id) ?? "—"}</Td>
+                      <Td className="font-mono text-xs">{r.referencia}</Td>
+                      <Td direita>
+                        <form action={removerReferencia.bind(null, id, r.id)}>
+                          <BotaoConfirmar variante="secundario" mensagem={`Remover a referência ${r.referencia}?`}>
+                            Remover
+                          </BotaoConfirmar>
+                        </form>
+                      </Td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Tabela>
+            </div>
+          )}
+          {opcoesFornecedor.length > 0 ? (
+            <FormularioReferencia acao={adicionarReferencia.bind(null, id)} fornecedores={opcoesFornecedor} />
+          ) : (
+            <p className="text-sm text-slate-600">Crie primeiro um fornecedor para poder associar referências.</p>
+          )}
+        </Cartao>
+
+        <Cartao titulo="Gestão do registo">
+          <AcoesRegisto
+            nomeRegisto={artigo.codigo}
+            arquivado={artigo.arquivado}
+            arquivar={arquivarArtigo.bind(null, id, !artigo.arquivado)}
+            eliminar={eliminarArtigo.bind(null, id)}
+          />
+        </Cartao>
+      </div>
+    </>
+  );
+}

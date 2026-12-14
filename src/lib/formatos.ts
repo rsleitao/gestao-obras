@@ -1,0 +1,42 @@
+const euro = new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR" });
+const euroPreciso = new Intl.NumberFormat("pt-PT", {
+  style: "currency",
+  currency: "EUR",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 4,
+});
+const numero = new Intl.NumberFormat("pt-PT", { maximumFractionDigits: 3 });
+const data = new Intl.DateTimeFormat("pt-PT", { dateStyle: "short", timeZone: "Europe/Lisbon" });
+
+export const formatarEuro = (v: number | null | undefined) => (v == null ? "—" : euro.format(v));
+/** Preços unitários: até 4 casas decimais. */
+export const formatarPreco = (v: number | null | undefined) => (v == null ? "—" : euroPreciso.format(v));
+export const formatarNumero = (v: number | null | undefined) => (v == null ? "—" : numero.format(v));
+export const formatarPercentagem = (v: number | null | undefined) =>
+  v == null ? "—" : `${numero.format(v)}%`;
+
+/** Datas "YYYY-MM-DD" (date) ou ISO (timestamptz). */
+export function formatarData(v: string | null | undefined) {
+  if (!v) return "—";
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(`${v}T12:00:00Z`) : new Date(v);
+  return data.format(d);
+}
+
+/** Valor para preencher um input de texto decimal (vírgula decimal). */
+export const valorDecimalInput = (v: number | null | undefined) =>
+  v == null ? "" : String(v).replace(".", ",");
+
+export const UNIDADES_ARTIGO = {
+  un: "Unidade",
+  m: "Metro",
+  m2: "Metro²",
+  m3: "Metro³",
+  kg: "Quilograma",
+  l: "Litro",
+  cx: "Caixa",
+  rolo: "Rolo",
+  par: "Par",
+  conj: "Conjunto",
+} as const;
+
+export const TAXAS_IVA = [23, 13, 6, 0] as const;

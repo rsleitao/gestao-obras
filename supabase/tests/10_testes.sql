@@ -1,0 +1,243 @@
+-- Testes de integridade e segurança. Executar com: npm run db:test
+-- Cada bloco falha (raise) se o comportamento não for o esperado.
+
+\set ON_ERROR_STOP on
+set client_min_messages = notice;
+
+-- Utilitário: espera que um comando falhe.
+create or replace function pg_temp.deve_falhar(p_sql text, p_descricao text)
+returns void language plpgsql as $$
+begin
+  begin
+    execute p_sql;
+  exception when others then
+    raise notice 'OK (falhou como esperado): % -> %', p_descricao, sqlerrm;
+    return;
+  end;
+  raise exception 'FALHA: deveria ter falhado: %', p_descricao;
+end;
+$$;
+
+create or replace function pg_temp.igual(p_obtido numeric, p_esperado numeric, p_descricao text)
+returns void language plpgsql as $$
+begin
+  if p_obtido is distinct from p_esperado then
+    raise exception 'FALHA: % — obtido %, esperado %', p_descricao, p_obtido, p_esperado;
+  end if;
+  raise notice 'OK: % = %', p_descricao, p_obtido;
+end;
+$$;
+
+grant execute on function pg_temp.deve_falhar(text, text), pg_temp.igual(numeric, numeric, text) to anon, authenticated;
+
+-- Utilizadores de teste
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-000000000001', 'autorizado@teste.local'),
+  ('00000000-0000-0000-0000-000000000002', 'intruso@teste.local');
+insert into private.utilizadores_autorizados (user_id, nome)
+values ('00000000-0000-0000-0000-000000000001', 'Administrador');
+
+-- =============================================================================
+-- 1. Segurança: anónimo e utilizador não autorizado não veem nada
+-- =============================================================================
+set role anon;
+select pg_temp.deve_falhar('select * from public.clientes', 'anon lê clientes');
+select pg_temp.deve_falhar('select * from public.v_obras_resumo', 'anon lê resumo');
+select pg_temp.deve_falhar($q$insert into public.clientes (nome) values ('x')$q$, 'anon insere cliente');
+reset role;
+
+-- Utilizador autenticado mas não autorizado
+set role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000002","aal":"aal2"}', false); end $$;
+select pg_temp.deve_falhar($q$insert into public.clientes (nome) values ('x')$q$, 'intruso insere cliente');
+reset role;
+
+-- Utilizador autorizado mas sem 2FA (aal1)
+set role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","aal":"aal1"}', false); end $$;
+select pg_temp.deve_falhar($q$insert into public.clientes (nome) values ('x')$q$, 'sem 2FA insere cliente');
+reset role;
+
+-- Dados existentes ficam invisíveis para o intruso
+insert into public.clientes (nome) values ('Cliente invisível');
+set role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000002","aal":"aal2"}', false); end $$;
+do $$ begin
+  if (select count(*) from public.clientes) <> 0 then
+    raise exception 'FALHA: intruso vê clientes';
+  end if;
+  raise notice 'OK: intruso não vê clientes';
+end $$;
+reset role;
+delete from public.clientes;
+
+-- =============================================================================
+-- 2. Fluxo normal com utilizador autorizado (aal2)
+-- =============================================================================
+set role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","aal":"aal2"}', false); end $$;
+
+-- Validações
+select pg_temp.deve_falhar($q$insert into public.fornecedores (nome, nif) values ('X', '123456788')$q$, 'NIF inválido');
+select pg_temp.deve_falhar($q$insert into public.fornecedores (nome, codigo_postal) values ('X', '4700')$q$, 'código postal inválido');
+select pg_temp.deve_falhar($q$insert into public.fornecedores (nome) values ('   ')$q$, 'nome vazio');
+
+insert into public.fornecedores (id, nome, nif) values
+  ('10000000-0000-0000-0000-00000000000a', 'Fornecedor A', '503504564'),
+  ('10000000-0000-0000-0000-00000000000b', 'Fornecedor B', 'ESB12345678');
+insert into public.clientes (id, nome) values ('20000000-0000-0000-0000-000000000001', 'João Silva');
+
+insert into public.familias (id, nome, prefixo) values ('30000000-0000-0000-0000-000000000001', 'Elétrico', 'ELE');
+insert into public.familias (id, nome, prefixo, familia_pai_id) values
+  ('30000000-0000-0000-0000-000000000002', 'Tomadas', 'TOM', '30000000-0000-0000-0000-000000000001'),
+  ('30000000-0000-0000-0000-000000000003', 'Cabos', null, '30000000-0000-0000-0000-000000000001');
+select pg_temp.deve_falhar(
+  $q$update public.familias set familia_pai_id = '30000000-0000-0000-0000-000000000002' where id = '30000000-0000-0000-0000-000000000001'$q$,
+  'ciclo na hierarquia de famílias');
+
+insert into public.artigos (id, descricao, familia_id) values
+  ('40000000-0000-0000-0000-000000000001', 'Tomada XPTO', '30000000-0000-0000-0000-000000000002');
+insert into public.artigos (id, descricao, familia_id, unidade) values
+  ('40000000-0000-0000-0000-000000000002', 'Cabo 3x2,5', '30000000-0000-0000-0000-000000000003', 'm');
+do $$ begin
+  if (select codigo from public.artigos where id = '40000000-0000-0000-0000-000000000001') <> 'TOM-0001' then
+    raise exception 'FALHA: código do artigo de tomadas';
+  end if;
+  if (select codigo from public.artigos where id = '40000000-0000-0000-0000-000000000002') <> 'ELE-0001' then
+    raise exception 'FALHA: código herdado da família ascendente';
+  end if;
+  raise notice 'OK: códigos de artigo TOM-0001 e ELE-0001';
+end $$;
+
+insert into public.artigo_referencias (artigo_id, fornecedor_id, referencia) values
+  ('40000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-00000000000a', 'A-TOM-77'),
+  ('40000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-00000000000b', 'B-9981');
+
+insert into public.obras (id, nome, cliente_id, data_inicio) values
+  ('50000000-0000-0000-0000-000000000001', 'Casa Silva', '20000000-0000-0000-0000-000000000001', '2026-12-01'),
+  ('50000000-0000-0000-0000-000000000002', 'Casa Costa', '20000000-0000-0000-0000-000000000001', '2026-12-02');
+do $$ begin
+  if (select codigo from public.obras where id = '50000000-0000-0000-0000-000000000002') <> '2026-002' then
+    raise exception 'FALHA: código da obra';
+  end if;
+  raise notice 'OK: código de obra 2026-002';
+end $$;
+
+-- Exemplo do enunciado
+insert into public.compras (id, fornecedor_id, data, documento) values
+  ('60000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-00000000000a', '2026-12-01', 'FT 2026/100'),
+  ('60000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-00000000000b', '2026-12-02', 'FT 2026/555');
+select pg_temp.deve_falhar(
+  $q$insert into public.compras (fornecedor_id, documento) values ('10000000-0000-0000-0000-00000000000a', 'FT 2026/100')$q$,
+  'documento de fornecedor duplicado');
+
+insert into public.materiais (id, obra_id, artigo_id, compra_id, quantidade, custo_unitario, preco_venda_unitario) values
+  ('70000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001',
+   '60000000-0000-0000-0000-000000000001', 50, 2.00, 2.10),
+  ('70000000-0000-0000-0000-000000000002', '50000000-0000-0000-0000-000000000002', '40000000-0000-0000-0000-000000000001',
+   '60000000-0000-0000-0000-000000000002', 30, 2.50, 3.00);
+
+-- 5 tomadas sobram da Casa Silva e passam para a Casa Costa
+insert into public.sobras (id, material_origem_id, quantidade, destino_obra_id) values
+  ('80000000-0000-0000-0000-000000000001', '70000000-0000-0000-0000-000000000001', 5, '50000000-0000-0000-0000-000000000002');
+
+select pg_temp.igual(
+  (select lucro from public.v_obras_resumo where id = '50000000-0000-0000-0000-000000000001'),
+  4.50, 'lucro Casa Silva (45 × (2,10 − 2,00))');
+
+-- Lote transferido herda custo 2,00 e fica sem preço de venda
+select pg_temp.igual(
+  (select custo_efetivo_unitario from public.v_materiais
+    where origem_material_id = '70000000-0000-0000-0000-000000000001'),
+  2.0000, 'custo do lote transferido');
+select pg_temp.igual(
+  (select linhas_sem_preco from public.v_obras_resumo where id = '50000000-0000-0000-0000-000000000002'),
+  1, 'alerta de linha sem preço na Casa Costa');
+select pg_temp.igual(
+  (select fornecedor_nome = 'Fornecedor A' from public.v_materiais
+    where origem_material_id = '70000000-0000-0000-0000-000000000001')::int,
+  1, 'fornecedor original visível no lote transferido');
+
+update public.materiais set preco_venda_unitario = 2.80
+ where origem_material_id = '70000000-0000-0000-0000-000000000001';
+
+-- Custos extra
+insert into public.obra_custos (obra_id, tipo, descricao, quantidade, unidade, custo_unitario, preco_venda_unitario) values
+  ('50000000-0000-0000-0000-000000000002', 'mao_obra', '2 pessoas', 16, 'h', 15, 20),
+  ('50000000-0000-0000-0000-000000000002', 'deslocacao', 'Viagens', 4, 'viagem', 10, 15);
+
+-- Casa Costa: material 30×(3−2,5)=15 + 5×(2,80−2)=4 ; outros 16×5=80 + 4×5=20 → 119
+select pg_temp.igual(
+  (select lucro from public.v_obras_resumo where id = '50000000-0000-0000-0000-000000000002'),
+  119.00, 'lucro Casa Costa');
+
+-- Outra saída (interna): 2 tomadas da Casa Costa vendidas avulso a 1,50
+insert into public.sobras (material_origem_id, quantidade, valor_recuperado_unitario, motivo) values
+  ('70000000-0000-0000-0000-000000000002', 2, 1.50, 'Vendidas ao balcão');
+select pg_temp.igual(
+  (select custo_outras_saidas from public.v_obras_resumo where id = '50000000-0000-0000-0000-000000000002'),
+  5.00, 'custo das outras saídas da Casa Costa');
+
+-- =============================================================================
+-- 3. Regras de integridade
+-- =============================================================================
+select pg_temp.deve_falhar(
+  $q$insert into public.sobras (material_origem_id, quantidade) values ('70000000-0000-0000-0000-000000000001', 46)$q$,
+  'sobra maior que o disponível');
+select pg_temp.deve_falhar(
+  $q$update public.materiais set quantidade = 4 where id = '70000000-0000-0000-0000-000000000001'$q$,
+  'quantidade inferior às sobras');
+select pg_temp.deve_falhar(
+  $q$insert into public.sobras (material_origem_id, quantidade, destino_obra_id) values ('70000000-0000-0000-0000-000000000001', 1, '50000000-0000-0000-0000-000000000001')$q$,
+  'sobra para a própria obra');
+select pg_temp.deve_falhar(
+  $q$insert into public.materiais (obra_id, artigo_id, origem_material_id, quantidade, custo_unitario) values ('50000000-0000-0000-0000-000000000002', '40000000-0000-0000-0000-000000000001', '70000000-0000-0000-0000-000000000001', 100, 0)$q$,
+  'criar lote transferido diretamente (contornar sobras)');
+select pg_temp.deve_falhar(
+  $q$update public.materiais set quantidade = 100 where origem_material_id = '70000000-0000-0000-0000-000000000001'$q$,
+  'alterar quantidade de lote transferido diretamente');
+select pg_temp.deve_falhar(
+  $q$delete from public.materiais where origem_material_id = '70000000-0000-0000-0000-000000000001'$q$,
+  'apagar lote transferido diretamente');
+select pg_temp.deve_falhar(
+  $q$delete from public.compras where id = '60000000-0000-0000-0000-000000000001'$q$,
+  'apagar compra com sobras registadas');
+select pg_temp.deve_falhar(
+  $q$update public.materiais set obra_id = '50000000-0000-0000-0000-000000000002' where id = '70000000-0000-0000-0000-000000000001'$q$,
+  'mudar obra de material com sobras');
+select pg_temp.deve_falhar(
+  $q$delete from public.clientes where id = '20000000-0000-0000-0000-000000000001'$q$,
+  'apagar cliente com obras');
+select pg_temp.deve_falhar(
+  $q$insert into public.auditoria (tabela, operacao) values ('x', 'INSERT')$q$,
+  'escrever na auditoria');
+select pg_temp.deve_falhar(
+  $q$delete from public.auditoria$q$,
+  'apagar auditoria');
+
+-- Alterar o custo da compra propaga-se ao lote transferido
+update public.materiais set custo_unitario = 2.20 where id = '70000000-0000-0000-0000-000000000001';
+select pg_temp.igual(
+  (select custo_unitario from public.materiais where origem_material_id = '70000000-0000-0000-0000-000000000001'),
+  2.2000, 'custo propagado ao lote transferido');
+
+-- Alterar a quantidade da sobra atualiza o lote de destino
+update public.sobras set quantidade = 3 where id = '80000000-0000-0000-0000-000000000001';
+select pg_temp.igual(
+  (select quantidade from public.materiais where origem_material_id = '70000000-0000-0000-0000-000000000001'),
+  3.000, 'quantidade sincronizada no lote de destino');
+
+-- Anular a sobra remove o lote de destino
+delete from public.sobras where id = '80000000-0000-0000-0000-000000000001';
+select pg_temp.igual(
+  (select count(*) from public.materiais where origem_material_id = '70000000-0000-0000-0000-000000000001'),
+  0, 'lote de destino removido ao anular a sobra');
+
+-- Auditoria regista o utilizador
+select pg_temp.igual(
+  (select count(*) from public.auditoria
+    where utilizador_id = '00000000-0000-0000-0000-000000000001' and tabela = 'sobras' and operacao = 'DELETE'),
+  1, 'auditoria regista anulação da sobra');
+
+reset role;
+\echo 'TODOS OS TESTES PASSARAM'
