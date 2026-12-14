@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { exigirSessao } from "@/lib/auth";
+import { buscarTodos } from "@/lib/supabase/paginar";
 import { idValido } from "@/lib/validacao";
 import { valorDecimalInput } from "@/lib/formatos";
 import { ordenarArvore } from "@/features/familias/arvore";
 import { AcoesRegisto } from "@/components/acoes-registo";
 import { MensagemOk } from "@/components/mensagem-ok";
 import { BotaoConfirmar } from "@/components/botoes-formulario";
-import { CabecalhoPagina, Cartao, Distintivo, Tabela, Td, Th, Vazio } from "@/components/ui";
+import { CabecalhoPagina, Cartao, Distintivo, LinkBotao, Tabela, Td, Th, Vazio } from "@/components/ui";
 import { adicionarReferencia, arquivarArtigo, atualizarArtigo, eliminarArtigo, removerReferencia } from "../acoes";
 import { FormularioArtigo } from "../formulario";
 import { FormularioReferencia } from "../referencias";
@@ -24,9 +25,9 @@ export default async function Pagina({ params, searchParams }: PageProps<"/artig
     supabase.from("artigos").select("*").eq("id", id).maybeSingle(),
     supabase.from("familias").select("id, nome, familia_pai_id, arquivado").order("nome"),
     supabase.from("artigo_referencias").select("id, fornecedor_id, referencia").eq("artigo_id", id).order("referencia"),
-    supabase.from("fornecedores").select("id, nome, arquivado").order("nome"),
+    buscarTodos((de, ate) => supabase.from("fornecedores").select("id, nome, arquivado").order("nome").order("id").range(de, ate), 50000),
   ]);
-  if (artigoR.error || familiasR.error || referenciasR.error || fornecedoresR.error) {
+  if (artigoR.error || familiasR.error || referenciasR.error) {
     throw new Error("Erro ao carregar o artigo.");
   }
   const artigo = artigoR.data;
@@ -35,14 +36,19 @@ export default async function Pagina({ params, searchParams }: PageProps<"/artig
   const opcoesFamilia = ordenarArvore(familiasR.data)
     .filter((f) => !f.arquivado || f.id === artigo.familia_id)
     .map((f) => ({ valor: f.id, texto: f.caminho }));
-  const nomeFornecedor = new Map(fornecedoresR.data.map((f) => [f.id, f.nome]));
-  const opcoesFornecedor = fornecedoresR.data.filter((f) => !f.arquivado).map((f) => ({ valor: f.id, texto: f.nome }));
+  const nomeFornecedor = new Map(fornecedoresR.linhas.map((f) => [f.id, f.nome]));
+  const opcoesFornecedor = fornecedoresR.linhas.filter((f) => !f.arquivado).map((f) => ({ valor: f.id, texto: f.nome }));
 
   return (
     <>
       <CabecalhoPagina
         titulo={`${artigo.codigo} · ${artigo.descricao}`}
         descricao={artigo.arquivado ? <Distintivo>Arquivado</Distintivo> : undefined}
+        acoes={
+          <LinkBotao variante="secundario" href={`/relatorios/precos?artigo=${id}`}>
+            Histórico de preços
+          </LinkBotao>
+        }
       />
       <MensagemOk ok={ok} />
       <div className="space-y-6">

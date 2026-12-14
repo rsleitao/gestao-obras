@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { exigirSessao } from "@/lib/auth";
+import { buscarTodos } from "@/lib/supabase/paginar";
 import { ordenarArvore } from "@/features/familias/arvore";
 import { MensagemOk } from "@/components/mensagem-ok";
 import { CabecalhoPagina, Cartao, Distintivo, LinkBotao, Tabela, Td, Th, Vazio } from "@/components/ui";
@@ -12,11 +13,11 @@ export default async function Pagina({ searchParams }: PageProps<"/familias">) {
   const arquivados = params.arquivados === "1";
   const { supabase } = await exigirSessao();
 
-  const [{ data: familias, error }, { data: artigos, error: erroArtigos }] = await Promise.all([
+  const [{ data: familias, error }, { linhas: artigos }] = await Promise.all([
     supabase.from("familias").select("id, nome, prefixo, familia_pai_id, arquivado").order("nome"),
-    supabase.from("artigos").select("familia_id").eq("arquivado", false),
+    buscarTodos((de, ate) => supabase.from("artigos").select("familia_id").eq("arquivado", false).order("id").range(de, ate), 200000),
   ]);
-  if (error || erroArtigos) throw new Error("Erro ao carregar famílias.");
+  if (error) throw new Error("Erro ao carregar famílias.");
 
   const contagem = new Map<string, number>();
   for (const a of artigos) if (a.familia_id) contagem.set(a.familia_id, (contagem.get(a.familia_id) ?? 0) + 1);

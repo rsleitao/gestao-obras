@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { exigirSessao } from "@/lib/auth";
+import { buscarTodos } from "@/lib/supabase/paginar";
 import { idValido } from "@/lib/validacao";
 import { formatarData, formatarEuro, formatarNumero, formatarPreco } from "@/lib/formatos";
 import { MensagemOk } from "@/components/mensagem-ok";
@@ -19,13 +20,13 @@ export default async function Pagina({ params, searchParams }: PageProps<"/compr
 
   const [compraR, linhasR] = await Promise.all([
     supabase.from("v_compras").select("*").eq("id", id).maybeSingle(),
-    supabase.from("v_materiais").select("*").eq("compra_id", id).order("criado_em"),
+    buscarTodos((de, ate) => supabase.from("v_materiais").select("*").eq("compra_id", id).order("criado_em").order("id").range(de, ate), 1000),
   ]);
-  if (compraR.error || linhasR.error) throw new Error("Erro ao carregar a compra.");
+  if (compraR.error) throw new Error("Erro ao carregar a compra.");
   const c = compraR.data;
   if (!c) notFound();
 
-  const obraIds = [...new Set(linhasR.data.map((l) => l.obra_id).filter((v): v is string => v != null))];
+  const obraIds = [...new Set(linhasR.linhas.map((l) => l.obra_id).filter((v): v is string => v != null))];
   const obras = new Map<string, string>();
   if (obraIds.length) {
     const { data, error } = await supabase.from("obras").select("id, codigo, nome").in("id", obraIds);
@@ -71,7 +72,7 @@ export default async function Pagina({ params, searchParams }: PageProps<"/compr
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {linhasR.data.map((l) => (
+            {linhasR.linhas.map((l) => (
               <tr key={l.id}>
                 <Td>
                   <Link href={`/compras/${id}/linhas/${l.id}`} className="text-blue-800 hover:underline">

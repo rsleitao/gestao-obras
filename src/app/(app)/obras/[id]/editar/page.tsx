@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { exigirSessao } from "@/lib/auth";
+import { buscarTodos } from "@/lib/supabase/paginar";
 import { idValido } from "@/lib/validacao";
 import { AcoesRegisto } from "@/components/acoes-registo";
 import { CabecalhoPagina, Cartao } from "@/components/ui";
@@ -16,13 +17,13 @@ export default async function Pagina({ params }: PageProps<"/obras/[id]/editar">
 
   const [obraR, clientesR] = await Promise.all([
     supabase.from("obras").select("*").eq("id", id).maybeSingle(),
-    supabase.from("clientes").select("id, nome, arquivado").order("nome"),
+    buscarTodos((de, ate) => supabase.from("clientes").select("id, nome, arquivado").order("nome").order("id").range(de, ate), 50000),
   ]);
-  if (obraR.error || clientesR.error) throw new Error("Erro ao carregar a obra.");
+  if (obraR.error) throw new Error("Erro ao carregar a obra.");
   const obra = obraR.data;
   if (!obra) notFound();
 
-  const clientes = clientesR.data
+  const clientes = clientesR.linhas
     .filter((c) => !c.arquivado || c.id === obra.cliente_id)
     .map((c) => ({ valor: c.id, texto: c.nome }));
 

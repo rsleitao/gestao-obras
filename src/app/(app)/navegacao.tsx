@@ -7,6 +7,7 @@ const LIGACOES = [
   { href: "/", texto: "Início" },
   { href: "/obras", texto: "Obras" },
   { href: "/compras", texto: "Compras" },
+  { href: "/relatorios", texto: "Relatórios" },
   { href: "/fornecedores", texto: "Fornecedores" },
   { href: "/clientes", texto: "Clientes" },
   { href: "/artigos", texto: "Artigos" },

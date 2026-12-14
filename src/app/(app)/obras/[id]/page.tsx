@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { exigirSessao } from "@/lib/auth";
+import { buscarTodos } from "@/lib/supabase/paginar";
 import { idValido } from "@/lib/validacao";
 import {
   ESTADOS_OBRA,
@@ -33,18 +34,18 @@ export default async function Pagina({ params, searchParams }: PageProps<"/obras
   const [resumoR, obraR, materiaisR, custosR, sobrasR] = await Promise.all([
     supabase.from("v_obras_resumo").select("*").eq("id", id).maybeSingle(),
     supabase.from("obras").select("morada, localidade, notas").eq("id", id).maybeSingle(),
-    supabase.from("v_materiais").select("*").eq("obra_id", id).order("criado_em"),
-    supabase.from("obra_custos").select("*").eq("obra_id", id).order("data"),
+    buscarTodos((de, ate) => supabase.from("v_materiais").select("*").eq("obra_id", id).order("criado_em").order("id").range(de, ate), 20000),
+    buscarTodos((de, ate) => supabase.from("obra_custos").select("*").eq("obra_id", id).order("data").order("id").range(de, ate), 20000),
     supabase.from("v_sobras").select("*").or(`origem_obra_id.eq.${id},destino_obra_id.eq.${id}`).order("data"),
   ]);
-  if (resumoR.error || obraR.error || materiaisR.error || custosR.error || sobrasR.error) {
+  if (resumoR.error || obraR.error || sobrasR.error) {
     throw new Error("Erro ao carregar a obra.");
   }
   const r = resumoR.data;
   if (!r || !obraR.data) notFound();
   const estado = ESTADOS_OBRA[r.estado ?? "em_curso"];
 
-  const linhas: LinhaMaterial[] = materiaisR.data.map((m) => ({
+  const linhas: LinhaMaterial[] = materiaisR.linhas.map((m) => ({
     id: m.id!,
     artigo: `${m.artigo_codigo} · ${m.artigo_descricao}`,
     unidade: m.artigo_unidade ?? "",
@@ -62,7 +63,7 @@ export default async function Pagina({ params, searchParams }: PageProps<"/obras
     transferido: m.origem_material_id != null,
   }));
 
-  const custos = custosR.data;
+  const custos = custosR.linhas;
   const idsFornecedores = [...new Set(custos.map((c) => c.fornecedor_id).filter((v): v is string => v != null))];
   const nomesFornecedores = new Map<string, string>();
   if (idsFornecedores.length > 0) {
@@ -111,6 +112,30 @@ export default async function Pagina({ params, searchParams }: PageProps<"/obras
         <Indicador rotulo="Venda" valor={formatarEuro(r.venda_total)} />
         <Indicador rotulo="Lucro" valor={<CorLucro valor={r.lucro}>{formatarEuro(r.lucro)}</CorLucro>} destaque />
         <Indicador rotulo="Margem" valor={formatarPercentagem(r.margem_pct)} />
+      </div>
+
+      <div className="mb-6 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+        <span className="font-medium text-slate-700">Exportar</span>
+        <span className="text-slate-600">
+          Relatório interno:{" "}
+          <a href={`/relatorios/exportar?r=obra&id=${id}&formato=pdf`} download className="font-medium text-blue-800 hover:underline">
+            PDF
+          </a>{" "}
+          ·{" "}
+          <a href={`/relatorios/exportar?r=obra&id=${id}&formato=xlsx`} download className="font-medium text-blue-800 hover:underline">
+            Excel
+          </a>
+        </span>
+        <span className="text-slate-600">
+          Discriminação para o cliente:{" "}
+          <a href={`/relatorios/exportar?r=obra&id=${id}&variante=cliente&formato=pdf`} download className="font-medium text-blue-800 hover:underline">
+            PDF
+          </a>{" "}
+          ·{" "}
+          <a href={`/relatorios/exportar?r=obra&id=${id}&variante=cliente&formato=xlsx`} download className="font-medium text-blue-800 hover:underline">
+            Excel
+          </a>
+        </span>
       </div>
 
       {n(r.linhas_sem_preco) > 0 && (

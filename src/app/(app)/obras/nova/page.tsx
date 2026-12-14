@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { exigirSessao } from "@/lib/auth";
+import { buscarTodos } from "@/lib/supabase/paginar";
 import { CabecalhoPagina, Cartao, LinkBotao, Vazio } from "@/components/ui";
 import { criarObra } from "../acoes";
 import { FormularioObra } from "../formulario";
@@ -8,8 +9,10 @@ export const metadata: Metadata = { title: "Nova obra" };
 
 export default async function Pagina() {
   const { supabase } = await exigirSessao();
-  const { data, error } = await supabase.from("clientes").select("id, nome").eq("arquivado", false).order("nome");
-  if (error) throw new Error("Erro ao carregar clientes.");
+  const { linhas: data } = await buscarTodos(
+    (de, ate) => supabase.from("clientes").select("id, nome").eq("arquivado", false).order("nome").order("id").range(de, ate),
+    50000,
+  );
 
   return (
     <>
