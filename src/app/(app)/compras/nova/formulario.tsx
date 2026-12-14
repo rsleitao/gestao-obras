@@ -178,7 +178,7 @@ export function FormularioCompra({
                       </select>
                     </td>
                     {(["quantidade", "custo_unitario", "desconto_pct", "preco_venda_unitario"] as const).map((campo) => (
-                      <td key={campo} className="px-2 py-2">
+                      <td key={campo} className="relative px-2 py-2">
                         <input
                           inputMode="decimal"
                           aria-label={`${{ quantidade: "Quantidade", custo_unitario: "Custo unitário", desconto_pct: "Desconto", preco_venda_unitario: "Preço de venda" }[campo]} da linha ${i + 1}`}
@@ -187,8 +187,13 @@ export function FormularioCompra({
                           value={l[campo]}
                           placeholder={campo === "desconto_pct" ? "0" : campo === "preco_venda_unitario" ? "—" : ""}
                           onChange={(e) => alterar(l.chave, { [campo]: e.target.value })}
-                          className={`${classeCelula} w-24 text-right`}
+                          className={`${classeCelula} w-28 text-right ${campo === "quantidade" ? "" : "pr-6"}`}
                         />
+                        {campo !== "quantidade" && (
+                          <span aria-hidden="true" className="pointer-events-none absolute top-2 right-4 flex h-8 items-center text-slate-500">
+                            {campo === "desconto_pct" ? "%" : "€"}
+                          </span>
+                        )}
                         {campo === "quantidade" && artigo && <span className="mt-0.5 block text-right text-slate-500">{artigo.unidade}</span>}
                       </td>
                     ))}

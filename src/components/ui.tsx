@@ -103,16 +103,16 @@ export function Tabela({ children }: { children: ReactNode }) {
   );
 }
 
-export function Th({ children, direita }: { children?: ReactNode; direita?: boolean }) {
+export function Th({ children, direita, className }: { children?: ReactNode; direita?: boolean; className?: string }) {
   return (
-    <th scope="col" className={cx("bg-slate-50 px-4 py-2.5 font-medium whitespace-nowrap text-slate-600", direita ? "text-right" : "text-left")}>
+    <th scope="col" className={cx("bg-slate-50 px-3 py-2.5 font-medium whitespace-nowrap text-slate-600", direita ? "text-right" : "text-left", className)}>
       {children}
     </th>
   );
 }
 
 export function Td({ children, direita, className }: { children?: ReactNode; direita?: boolean; className?: string }) {
-  return <td className={cx("px-4 py-2.5 text-slate-800", direita && "text-right tabular-nums whitespace-nowrap", className)}>{children}</td>;
+  return <td className={cx("px-3 py-2.5 text-slate-800", direita && "text-right tabular-nums whitespace-nowrap", className)}>{children}</td>;
 }
 
 // ---------------------------------------------------------------------------

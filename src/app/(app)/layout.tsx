@@ -24,7 +24,7 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
         </div>
       </aside>
       <main className="flex-1 px-4 py-6 sm:px-8 lg:ml-60 lg:py-8">
-        <div className="mx-auto max-w-6xl">{children}</div>
+        <div className="mx-auto max-w-[96rem]">{children}</div>
       </main>
     </div>
   );

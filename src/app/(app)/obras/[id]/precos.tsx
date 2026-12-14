@@ -48,8 +48,8 @@ export function TabelaMateriais({
             <tr>
               <Th>Código</Th>
               <Th>Artigo</Th>
-              <Th>Origem</Th>
-              <Th>Data</Th>
+              <Th className="hidden 2xl:table-cell">Origem</Th>
+              <Th className="hidden 2xl:table-cell">Data</Th>
               <Th direita>Qtd.</Th>
               <Th direita>Usada</Th>
               <Th direita>Custo un.</Th>
@@ -68,8 +68,10 @@ export function TabelaMateriais({
               return (
                 <tr key={l.id} className={l.precoVenda == null && l.usada > 0 ? "bg-amber-50/60" : undefined}>
                   <Td className="whitespace-nowrap">{l.codigo}</Td>
-                  <Td className="min-w-40">{l.artigo}</Td>
-                  <Td className="max-w-48 truncate text-slate-600">
+                  <Td className="min-w-40">
+                    <span title={l.origemDetalhe}>{l.artigo}</span>
+                  </Td>
+                  <Td className="hidden max-w-48 truncate text-slate-600 2xl:table-cell">
                     {l.origemHref ? (
                       <Link href={l.origemHref} title={l.origemDetalhe} className="hover:underline">
                         {l.origem}
@@ -78,7 +80,7 @@ export function TabelaMateriais({
                       <span title={l.origemDetalhe}>{l.origem}</span>
                     )}
                   </Td>
-                  <Td className="whitespace-nowrap text-slate-600">{formatarData(l.data)}</Td>
+                  <Td className="hidden whitespace-nowrap text-slate-600 2xl:table-cell">{formatarData(l.data)}</Td>
                   <Td direita>
                     {formatarNumero(l.quantidade)} {l.unidade}
                   </Td>
@@ -89,20 +91,25 @@ export function TabelaMateriais({
                   <Td direita>{formatarPreco(l.custoUnitario)}</Td>
                   <td className="px-2 py-1.5">
                     <input type="hidden" name="material_id" value={l.id} />
-                    <input
-                      name={campo}
-                      inputMode="decimal"
-                      aria-label={`Preço de venda de ${l.artigo}`}
-                      aria-invalid={erro ? true : undefined}
-                      defaultValue={estado.valores?.[campo] ?? valorDecimalInput(l.precoVenda)}
-                      placeholder="—"
-                      className="w-24 rounded-md border-0 px-2 py-1 text-right text-sm tabular-nums ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-blue-700 aria-[invalid=true]:ring-red-500"
-                    />
+                    <div className="relative w-28">
+                      <input
+                        name={campo}
+                        inputMode="decimal"
+                        aria-label={`Preço de venda de ${l.artigo}, em euros`}
+                        aria-invalid={erro ? true : undefined}
+                        defaultValue={estado.valores?.[campo] ?? valorDecimalInput(l.precoVenda)}
+                        placeholder="—"
+                        className="w-full rounded-md border-0 py-1 pr-6 pl-2 text-right text-sm tabular-nums ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-blue-700 aria-[invalid=true]:ring-red-500"
+                      />
+                      <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-slate-500">
+                        €
+                      </span>
+                    </div>
                   </td>
                   <Td direita>{formatarEuro(l.custoTotal)}</Td>
-                  <Td direita>{formatarEuro(l.vendaTotal)}</Td>
-                  <Td direita className={lucro < 0 ? "text-red-700" : undefined}>
-                    {formatarEuro(lucro)}
+                  <Td direita>{l.precoVenda == null ? "—" : formatarEuro(l.vendaTotal)}</Td>
+                  <Td direita className={l.precoVenda != null && lucro < 0 ? "text-red-700" : undefined}>
+                    {l.precoVenda == null ? "—" : formatarEuro(lucro)}
                   </Td>
                   <Td direita>
                     {l.sobras < l.quantidade && (
