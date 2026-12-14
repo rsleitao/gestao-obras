@@ -126,7 +126,7 @@ export function FormularioCompra({
         <ListaArtigos id="lista-artigos" artigos={artigos} fornecedorId={cab.fornecedor_id} />
         <div className="overflow-x-auto rounded-lg border border-slate-200">
           <table className="min-w-full divide-y divide-slate-200 text-sm">
-            <thead className="bg-slate-50 text-left text-xs font-medium tracking-wide text-slate-500 uppercase">
+            <thead className="bg-slate-50 text-left font-medium whitespace-nowrap text-slate-600">
               <tr>
                 <th className="px-2 py-2">Artigo</th>
                 <th className="px-2 py-2">Obra</th>
@@ -189,7 +189,7 @@ export function FormularioCompra({
                           onChange={(e) => alterar(l.chave, { [campo]: e.target.value })}
                           className={`${classeCelula} w-24 text-right`}
                         />
-                        {campo === "quantidade" && artigo && <span className="mt-0.5 block text-right text-xs text-slate-500">{artigo.unidade}</span>}
+                        {campo === "quantidade" && artigo && <span className="mt-0.5 block text-right text-slate-500">{artigo.unidade}</span>}
                       </td>
                     ))}
                     <td className="px-2 py-2 text-right whitespace-nowrap tabular-nums">{totais[i] == null ? "—" : formatarEuro(totais[i])}</td>
@@ -222,13 +222,13 @@ export function FormularioCompra({
           </table>
         </div>
         {errosLinhas.length > 0 && (
-          <ul className="mt-2 list-inside list-disc text-xs text-red-700">
+          <ul className="mt-2 list-inside list-disc text-sm text-red-700">
             {errosLinhas.map((m) => (
               <li key={m}>{m}</li>
             ))}
           </ul>
         )}
-        <p className="mt-2 text-xs text-slate-500">
+        <p className="mt-2 text-sm text-slate-500">
           Valores sem IVA. O preço de venda vem do preço habitual do artigo e pode ser definido mais tarde na página da obra.
         </p>
       </div>

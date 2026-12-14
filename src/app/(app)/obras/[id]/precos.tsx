@@ -5,11 +5,15 @@ import Link from "next/link";
 import { Alerta, Td, Th } from "@/components/ui";
 import { BotaoSubmeter } from "@/components/botoes-formulario";
 import { estadoInicial, type EstadoFormulario } from "@/lib/formulario";
-import { formatarEuro, formatarNumero, formatarPreco, valorDecimalInput } from "@/lib/formatos";
+import { formatarData, formatarEuro, formatarNumero, formatarPreco, valorDecimalInput } from "@/lib/formatos";
 
 export type LinhaMaterial = {
   id: string;
+  codigo: string;
   artigo: string;
+  data: string;
+  /** Texto completo da origem (fornecedor · documento), mostrado ao passar o rato. */
+  origemDetalhe: string;
   unidade: string;
   origem: string;
   origemHref: string | null;
@@ -42,8 +46,10 @@ export function TabelaMateriais({
         <table className="min-w-full divide-y divide-slate-200 text-sm">
           <thead>
             <tr>
+              <Th>Código</Th>
               <Th>Artigo</Th>
               <Th>Origem</Th>
+              <Th>Data</Th>
               <Th direita>Qtd.</Th>
               <Th direita>Usada</Th>
               <Th direita>Custo un.</Th>
@@ -61,22 +67,24 @@ export function TabelaMateriais({
               const lucro = l.vendaTotal - l.custoTotal;
               return (
                 <tr key={l.id} className={l.precoVenda == null && l.usada > 0 ? "bg-amber-50/60" : undefined}>
-                  <Td className="min-w-48">{l.artigo}</Td>
-                  <Td className="text-xs text-slate-600">
+                  <Td className="whitespace-nowrap">{l.codigo}</Td>
+                  <Td className="min-w-40">{l.artigo}</Td>
+                  <Td className="max-w-48 truncate text-slate-600">
                     {l.origemHref ? (
-                      <Link href={l.origemHref} className="hover:underline">
+                      <Link href={l.origemHref} title={l.origemDetalhe} className="hover:underline">
                         {l.origem}
                       </Link>
                     ) : (
-                      l.origem
+                      <span title={l.origemDetalhe}>{l.origem}</span>
                     )}
                   </Td>
+                  <Td className="whitespace-nowrap text-slate-600">{formatarData(l.data)}</Td>
                   <Td direita>
                     {formatarNumero(l.quantidade)} {l.unidade}
                   </Td>
                   <Td direita>
                     {formatarNumero(l.usada)}
-                    {l.sobras > 0 && <span className="block text-xs text-slate-500">−{formatarNumero(l.sobras)} sobra</span>}
+                    {l.sobras > 0 && <span className="block text-slate-500">−{formatarNumero(l.sobras)} sobra</span>}
                   </Td>
                   <Td direita>{formatarPreco(l.custoUnitario)}</Td>
                   <td className="px-2 py-1.5">
@@ -98,7 +106,7 @@ export function TabelaMateriais({
                   </Td>
                   <Td direita>
                     {l.sobras < l.quantidade && (
-                      <Link href={`/obras/${obraId}/sobra/${l.id}`} className="text-xs font-medium text-blue-800 hover:underline">
+                      <Link href={`/obras/${obraId}/sobra/${l.id}`} className="font-medium text-blue-800 hover:underline">
                         Sobra
                       </Link>
                     )}
@@ -111,7 +119,7 @@ export function TabelaMateriais({
       </div>
       <div className="flex items-center gap-3">
         <BotaoSubmeter>Guardar preços de venda</BotaoSubmeter>
-        <p className="text-xs text-slate-500">Preços sem IVA. Linhas a amarelo ainda não têm preço de venda.</p>
+        <p className="text-sm text-slate-500">Preços sem IVA. Linhas a amarelo ainda não têm preço de venda.</p>
       </div>
     </form>
   );

@@ -88,7 +88,7 @@ export function Distintivo({ cor = "cinza", children }: { cor?: "cinza" | "verde
 }
 
 export function Vazio({ children }: { children: ReactNode }) {
-  return <p className="py-10 text-center text-sm text-slate-500">{children}</p>;
+  return <p className="py-6 text-center text-sm text-slate-500">{children}</p>;
 }
 
 // ---------------------------------------------------------------------------

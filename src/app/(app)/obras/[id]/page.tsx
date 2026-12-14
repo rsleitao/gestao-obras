@@ -47,11 +47,14 @@ export default async function Pagina({ params, searchParams }: PageProps<"/obras
 
   const linhas: LinhaMaterial[] = materiaisR.linhas.map((m) => ({
     id: m.id!,
-    artigo: `${m.artigo_codigo} · ${m.artigo_descricao}`,
+    codigo: m.artigo_codigo ?? "",
+    artigo: m.artigo_descricao ?? "",
+    data: m.compra_data ?? "",
     unidade: m.artigo_unidade ?? "",
-    origem: m.origem_material_id
+    origem: m.origem_material_id ? `Sobra de ${m.origem_obra_codigo}` : (m.fornecedor_nome ?? "—"),
+    origemDetalhe: m.origem_material_id
       ? `Sobra da obra ${m.origem_obra_codigo}`
-      : `${m.fornecedor_nome ?? "—"} · ${m.compra_documento ?? "s/ doc."} · ${formatarData(m.compra_data)}`,
+      : `${m.fornecedor_nome ?? "—"} · ${m.compra_documento ?? "sem nº de documento"} · ${formatarData(m.compra_data)}`,
     origemHref: m.origem_material_id ? `/obras/${m.origem_obra_id}` : m.compra_id ? `/compras/${m.compra_id}` : null,
     quantidade: n(m.quantidade),
     sobras: n(m.quantidade_sobras),
@@ -202,7 +205,7 @@ export default async function Pagina({ params, searchParams }: PageProps<"/obras
                           {c.descricao}
                         </Link>
                         {c.fornecedor_id && (
-                          <span className="block text-xs text-slate-500">{nomesFornecedores.get(c.fornecedor_id)}</span>
+                          <span className="block text-slate-500">{nomesFornecedores.get(c.fornecedor_id)}</span>
                         )}
                       </Td>
                       <Td direita>
@@ -267,7 +270,7 @@ export default async function Pagina({ params, searchParams }: PageProps<"/obras
                                 {n(s.valor_recuperado_total) > 0 && ` · recuperado ${formatarEuro(s.valor_recuperado_total)}`}
                               </>
                             )}
-                            {s.motivo && <span className="block text-xs text-slate-500">{s.motivo}</span>}
+                            {s.motivo && <span className="block text-slate-500">{s.motivo}</span>}
                           </Td>
                           <Td direita>
                             <BotaoAnular

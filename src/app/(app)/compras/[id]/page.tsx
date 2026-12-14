@@ -61,6 +61,7 @@ export default async function Pagina({ params, searchParams }: PageProps<"/compr
         <Tabela>
           <thead>
             <tr>
+              <Th>Código</Th>
               <Th>Artigo</Th>
               <Th>Obra</Th>
               <Th direita>Qtd.</Th>
@@ -74,12 +75,15 @@ export default async function Pagina({ params, searchParams }: PageProps<"/compr
           <tbody className="divide-y divide-slate-100">
             {linhasR.linhas.map((l) => (
               <tr key={l.id}>
-                <Td>
+                <Td className="whitespace-nowrap">
                   <Link href={`/compras/${id}/linhas/${l.id}`} className="text-blue-800 hover:underline">
-                    {l.artigo_codigo} · {l.artigo_descricao}
+                    {l.artigo_codigo}
                   </Link>
+                </Td>
+                <Td>
+                  {l.artigo_descricao}
                   {(l.quantidade_sobras ?? 0) > 0 && (
-                    <span className="block text-xs text-slate-500">
+                    <span className="block text-slate-500">
                       {formatarNumero(l.quantidade_sobras)} {l.artigo_unidade} em sobras
                     </span>
                   )}

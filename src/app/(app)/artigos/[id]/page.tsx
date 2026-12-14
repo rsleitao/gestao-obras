@@ -85,7 +85,7 @@ export default async function Pagina({ params, searchParams }: PageProps<"/artig
                   {referenciasR.data.map((r) => (
                     <tr key={r.id}>
                       <Td>{nomeFornecedor.get(r.fornecedor_id) ?? "—"}</Td>
-                      <Td className="font-mono text-xs">{r.referencia}</Td>
+                      <Td className="whitespace-nowrap">{r.referencia}</Td>
                       <Td direita>
                         <form action={removerReferencia.bind(null, id, r.id)}>
                           <BotaoConfirmar variante="secundario" mensagem={`Remover a referência ${r.referencia}?`}>
