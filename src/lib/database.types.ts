@@ -440,6 +440,20 @@ export type Database = {
       };
     };
     Views: {
+      v_compras: {
+        Row: {
+          id: string | null;
+          fornecedor_id: string | null;
+          fornecedor_nome: string | null;
+          data: string | null;
+          documento: string | null;
+          notas: string | null;
+          linhas: number | null;
+          total: number | null;
+          criado_em: string | null;
+        };
+        Relationships: [];
+      };
       v_materiais: {
         Row: {
           id: string | null;
@@ -524,7 +538,16 @@ export type Database = {
         Relationships: [];
       };
     };
-    Functions: Record<never, never>;
+    Functions: {
+      atualizar_precos_venda: {
+        Args: { p_obra_id: string; p_precos: Json };
+        Returns: number;
+      };
+      registar_compra: {
+        Args: { p_fornecedor_id: string; p_data: string; p_documento: string; p_notas: string; p_linhas: Json };
+        Returns: string;
+      };
+    };
     Enums: {
       custo_tipo: "mao_obra" | "deslocacao" | "subempreitada" | "outro";
       obra_estado: "orcamento" | "em_curso" | "concluida" | "cancelada";

@@ -66,7 +66,15 @@ lines.push("    };");
 lines.push("    Views: {");
 for (const [name, rel] of Object.entries(byRel).filter(([, r]) => r.kind === "v")) lines.push(...emitRel(name, rel));
 lines.push("    };");
-lines.push("    Functions: Record<never, never>;");
+lines.push("    Functions: {");
+for (const f of meta.functions ?? []) {
+  const arg = (a) => `${a.name}: ${tsType({ udt_name: a.type })}`;
+  lines.push(`      ${f.name}: {`);
+  lines.push(`        Args: { ${f.args.map(arg).join("; ")} };`);
+  lines.push(`        Returns: ${tsType({ udt_name: f.returns })};`);
+  lines.push("      };");
+}
+lines.push("    };");
 lines.push("    Enums: {");
 for (const [name, values] of Object.entries(enums)) {
   lines.push(`      ${name}: ${values.map((v) => JSON.stringify(v)).join(" | ")};`);

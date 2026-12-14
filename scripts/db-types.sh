@@ -27,6 +27,17 @@ select json_build_object(
     join pg_type t on t.oid = a.atttypid
     where n.nspname = 'public' and c.relkind in ('r', 'v') and a.attnum > 0 and not a.attisdropped
   ),
+  'functions', (
+    select coalesce(json_agg(json_build_object(
+      'name', p.proname,
+      'args', (select coalesce(json_agg(json_build_object('name', a.n, 'type', t.typname) order by a.o), '[]'::json)
+               from unnest(p.proargnames, p.proargtypes::oid[]) with ordinality as a(n, tid, o)
+               join pg_type t on t.oid = a.tid),
+      'returns', (select typname from pg_type where oid = p.prorettype)
+    ) order by p.proname), '[]'::json)
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.prokind = 'f'
+  ),
   'enums', (
     select json_object_agg(typname, labels) from (
       select t.typname, json_agg(e.enumlabel order by e.enumsortorder) as labels

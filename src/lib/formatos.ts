@@ -40,3 +40,31 @@ export const UNIDADES_ARTIGO = {
 } as const;
 
 export const TAXAS_IVA = [23, 13, 6, 0] as const;
+
+export const ESTADOS_OBRA = {
+  orcamento: { texto: "Orçamento", cor: "cinza" },
+  em_curso: { texto: "Em curso", cor: "azul" },
+  concluida: { texto: "Concluída", cor: "verde" },
+  cancelada: { texto: "Cancelada", cor: "vermelho" },
+} as const;
+
+export const TIPOS_CUSTO = {
+  mao_obra: "Mão de obra",
+  deslocacao: "Deslocação",
+  subempreitada: "Subempreitada",
+  outro: "Outro",
+} as const;
+
+export const UNIDADES_CUSTO = {
+  un: "Unidade",
+  h: "Hora",
+  dia: "Dia",
+  km: "Km",
+  viagem: "Viagem",
+  servico: "Serviço",
+} as const;
+
+/** Data de hoje (Lisboa) no formato YYYY-MM-DD, para inputs type="date". */
+export function hojeISO() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Lisbon" }).format(new Date());
+}

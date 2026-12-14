@@ -1,0 +1,121 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { exigirSessao } from "@/lib/auth";
+import { idValido } from "@/lib/validacao";
+import { formatarData, formatarEuro, formatarNumero, formatarPreco } from "@/lib/formatos";
+import { MensagemOk } from "@/components/mensagem-ok";
+import { CabecalhoPagina, Cartao, LinkBotao, Tabela, Td, Th } from "@/components/ui";
+import { BotaoAnular } from "@/components/botao-acao";
+import { eliminarCompra, eliminarLinha } from "../acoes";
+
+export const metadata: Metadata = { title: "Compra" };
+
+export default async function Pagina({ params, searchParams }: PageProps<"/compras/[id]">) {
+  const { id } = await params;
+  const { ok } = await searchParams;
+  if (!idValido(id)) notFound();
+  const { supabase } = await exigirSessao();
+
+  const [compraR, linhasR] = await Promise.all([
+    supabase.from("v_compras").select("*").eq("id", id).maybeSingle(),
+    supabase.from("v_materiais").select("*").eq("compra_id", id).order("criado_em"),
+  ]);
+  if (compraR.error || linhasR.error) throw new Error("Erro ao carregar a compra.");
+  const c = compraR.data;
+  if (!c) notFound();
+
+  const obraIds = [...new Set(linhasR.data.map((l) => l.obra_id).filter((v): v is string => v != null))];
+  const obras = new Map<string, string>();
+  if (obraIds.length) {
+    const { data, error } = await supabase.from("obras").select("id, codigo, nome").in("id", obraIds);
+    if (error) throw new Error("Erro ao carregar obras.");
+    for (const o of data) obras.set(o.id, `${o.codigo} · ${o.nome}`);
+  }
+
+  return (
+    <>
+      <CabecalhoPagina
+        titulo={`Compra ${c.documento ?? "sem documento"}`}
+        descricao={
+          <>
+            <Link href={`/fornecedores/${c.fornecedor_id}`} className="hover:underline">
+              {c.fornecedor_nome}
+            </Link>{" "}
+            · {formatarData(c.data)} · total {formatarEuro(c.total)}
+          </>
+        }
+        acoes={
+          <>
+            <LinkBotao variante="secundario" href={`/compras/${id}/editar`}>
+              Editar cabeçalho
+            </LinkBotao>
+            <LinkBotao href={`/compras/${id}/linhas/nova`}>Adicionar linha</LinkBotao>
+          </>
+        }
+      />
+      <MensagemOk ok={ok} />
+
+      <div className="space-y-6">
+        <Tabela>
+          <thead>
+            <tr>
+              <Th>Artigo</Th>
+              <Th>Obra</Th>
+              <Th direita>Qtd.</Th>
+              <Th direita>Custo un.</Th>
+              <Th direita>Desc.</Th>
+              <Th direita>Total</Th>
+              <Th direita>Venda un.</Th>
+              <Th />
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {linhasR.data.map((l) => (
+              <tr key={l.id}>
+                <Td>
+                  <Link href={`/compras/${id}/linhas/${l.id}`} className="text-blue-800 hover:underline">
+                    {l.artigo_codigo} · {l.artigo_descricao}
+                  </Link>
+                  {(l.quantidade_sobras ?? 0) > 0 && (
+                    <span className="block text-xs text-slate-500">
+                      {formatarNumero(l.quantidade_sobras)} {l.artigo_unidade} em sobras
+                    </span>
+                  )}
+                </Td>
+                <Td>
+                  <Link href={`/obras/${l.obra_id}`} className="hover:underline">
+                    {obras.get(l.obra_id ?? "") ?? "—"}
+                  </Link>
+                </Td>
+                <Td direita>
+                  {formatarNumero(l.quantidade)} {l.artigo_unidade}
+                </Td>
+                <Td direita>{formatarPreco(l.custo_unitario)}</Td>
+                <Td direita>{(l.desconto_pct ?? 0) > 0 ? `${formatarNumero(l.desconto_pct)} %` : "—"}</Td>
+                <Td direita>{formatarEuro(Math.round((l.quantidade ?? 0) * (l.custo_efetivo_unitario ?? 0) * 100) / 100)}</Td>
+                <Td direita>{formatarPreco(l.preco_venda_unitario)}</Td>
+                <Td direita>
+                  <BotaoAnular acao={eliminarLinha.bind(null, id, l.id!)} mensagem="Eliminar esta linha da compra?" texto="Eliminar" />
+                </Td>
+              </tr>
+            ))}
+          </tbody>
+        </Tabela>
+
+        {c.notas && (
+          <Cartao titulo="Notas">
+            <p className="text-sm whitespace-pre-line text-slate-700">{c.notas}</p>
+          </Cartao>
+        )}
+
+        <Cartao titulo="Eliminar compra">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-slate-600">Elimina a compra e todas as linhas (o material sai das obras).</p>
+            <BotaoAnular acao={eliminarCompra.bind(null, id)} mensagem="Eliminar esta compra e todas as linhas? Não pode ser desfeito." texto="Eliminar compra" perigo />
+          </div>
+        </Cartao>
+      </div>
+    </>
+  );
+}

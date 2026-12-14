@@ -79,6 +79,8 @@ do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000
 
 -- Validações
 select pg_temp.deve_falhar($q$insert into public.fornecedores (nome, nif) values ('X', '123456788')$q$, 'NIF inválido');
+select pg_temp.deve_falhar($q$insert into public.fornecedores (nome, nif) values ('X', 'FDHFDHFGH')$q$, 'NIF estrangeiro sem algarismos');
+insert into public.fornecedores (nome, nif) values ('Fornecedor FR', 'FR12345678901');
 select pg_temp.deve_falhar($q$insert into public.fornecedores (nome, codigo_postal) values ('X', '4700')$q$, 'código postal inválido');
 select pg_temp.deve_falhar($q$insert into public.fornecedores (nome) values ('   ')$q$, 'nome vazio');
 
@@ -239,5 +241,53 @@ select pg_temp.igual(
     where utilizador_id = '00000000-0000-0000-0000-000000000001' and tabela = 'sobras' and operacao = 'DELETE'),
   1, 'auditoria regista anulação da sobra');
 
+-- =============================================================================
+-- 4. Fase 2: registo atómico de compras e preços em lote
+-- =============================================================================
+
+-- Compra com 2 linhas numa só chamada
+create temp table t_compra as select public.registar_compra(
+    '10000000-0000-0000-0000-00000000000a', '2026-12-05', 'FT 2026/200', null,
+    '[{"obra_id":"50000000-0000-0000-0000-000000000001","artigo_id":"40000000-0000-0000-0000-000000000002","quantidade":100,"custo_unitario":0.8,"desconto_pct":10,"preco_venda_unitario":1.1},
+      {"obra_id":"50000000-0000-0000-0000-000000000002","artigo_id":"40000000-0000-0000-0000-000000000001","quantidade":10,"custo_unitario":2.4}]'::jsonb) as id;
+grant select on t_compra to authenticated;
+select pg_temp.igual(
+  (select count(*) from public.materiais where compra_id = (select id from t_compra)),
+  2, 'registar_compra cria as linhas');
+
+select pg_temp.igual(
+  (select total from public.v_compras where documento = 'FT 2026/200'),
+  96.00, 'total da compra (100×0,8×0,9 + 10×2,4)');
+
+-- Atomicidade: uma linha inválida anula a compra inteira
+select pg_temp.deve_falhar(
+  $q$select public.registar_compra('10000000-0000-0000-0000-00000000000a', '2026-12-06', 'FT 2026/201', null,
+      '[{"obra_id":"50000000-0000-0000-0000-000000000001","artigo_id":"40000000-0000-0000-0000-000000000002","quantidade":5,"custo_unitario":1},
+        {"obra_id":"50000000-0000-0000-0000-000000000001","artigo_id":"40000000-0000-0000-0000-000000000002","quantidade":-1,"custo_unitario":1}]'::jsonb)$q$,
+  'compra com linha de quantidade negativa');
+select pg_temp.igual(
+  (select count(*) from public.compras where documento = 'FT 2026/201'),
+  0, 'compra falhada não deixa cabeçalho órfão');
+select pg_temp.deve_falhar(
+  $q$select public.registar_compra('10000000-0000-0000-0000-00000000000a', '2026-12-06', 'FT X', null, '[]'::jsonb)$q$,
+  'compra sem linhas');
+
+-- Preços em lote: só afeta materiais da obra indicada
+select pg_temp.igual(
+  public.atualizar_precos_venda('50000000-0000-0000-0000-000000000001',
+    jsonb_build_array(
+      jsonb_build_object('id', '70000000-0000-0000-0000-000000000001', 'preco', 2.25),
+      jsonb_build_object('id', '70000000-0000-0000-0000-000000000002', 'preco', 99))),
+  1, 'atualizar_precos_venda ignora materiais de outra obra');
+select pg_temp.igual(
+  (select preco_venda_unitario from public.materiais where id = '70000000-0000-0000-0000-000000000002'),
+  3.0000, 'preço da outra obra mantém-se');
+
+reset role;
+
+-- Anónimo não executa funções
+set role anon;
+select pg_temp.deve_falhar($q$select public.registar_compra(null, null, null, null, '[]'::jsonb)$q$, 'anon executa registar_compra');
+select pg_temp.deve_falhar($q$select * from public.v_compras$q$, 'anon lê v_compras');
 reset role;
 \echo 'TODOS OS TESTES PASSARAM'

@@ -5,6 +5,8 @@ import { usePathname } from "next/navigation";
 
 const LIGACOES = [
   { href: "/", texto: "Início" },
+  { href: "/obras", texto: "Obras" },
+  { href: "/compras", texto: "Compras" },
   { href: "/fornecedores", texto: "Fornecedores" },
   { href: "/clientes", texto: "Clientes" },
   { href: "/artigos", texto: "Artigos" },

@@ -1,0 +1,118 @@
+"use client";
+
+import { useActionState } from "react";
+import Link from "next/link";
+import { Alerta, Td, Th } from "@/components/ui";
+import { BotaoSubmeter } from "@/components/botoes-formulario";
+import { estadoInicial, type EstadoFormulario } from "@/lib/formulario";
+import { formatarEuro, formatarNumero, formatarPreco, valorDecimalInput } from "@/lib/formatos";
+
+export type LinhaMaterial = {
+  id: string;
+  artigo: string;
+  unidade: string;
+  origem: string;
+  origemHref: string | null;
+  quantidade: number;
+  sobras: number;
+  usada: number;
+  custoUnitario: number;
+  precoVenda: number | null;
+  custoTotal: number;
+  vendaTotal: number;
+  transferido: boolean;
+};
+
+export function TabelaMateriais({
+  obraId,
+  linhas,
+  acao,
+}: {
+  obraId: string;
+  linhas: LinhaMaterial[];
+  acao: (anterior: EstadoFormulario, formData: FormData) => Promise<EstadoFormulario>;
+}) {
+  const [estado, acaoForm] = useActionState(acao, estadoInicial);
+  const sucesso = estado.mensagem && !estado.erros;
+
+  return (
+    <form action={acaoForm} className="space-y-4">
+      {estado.mensagem && <Alerta tipo={sucesso ? "sucesso" : "erro"}>{estado.mensagem}</Alerta>}
+      <div className="overflow-x-auto">
+        <table className="min-w-full divide-y divide-slate-200 text-sm">
+          <thead>
+            <tr>
+              <Th>Artigo</Th>
+              <Th>Origem</Th>
+              <Th direita>Qtd.</Th>
+              <Th direita>Usada</Th>
+              <Th direita>Custo un.</Th>
+              <Th direita>Venda un.</Th>
+              <Th direita>Custo</Th>
+              <Th direita>Venda</Th>
+              <Th direita>Lucro</Th>
+              <Th />
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {linhas.map((l) => {
+              const campo = `preco_${l.id}`;
+              const erro = estado.erros?.[campo];
+              const lucro = l.vendaTotal - l.custoTotal;
+              return (
+                <tr key={l.id} className={l.precoVenda == null && l.usada > 0 ? "bg-amber-50/60" : undefined}>
+                  <Td className="min-w-48">{l.artigo}</Td>
+                  <Td className="text-xs text-slate-600">
+                    {l.origemHref ? (
+                      <Link href={l.origemHref} className="hover:underline">
+                        {l.origem}
+                      </Link>
+                    ) : (
+                      l.origem
+                    )}
+                  </Td>
+                  <Td direita>
+                    {formatarNumero(l.quantidade)} {l.unidade}
+                  </Td>
+                  <Td direita>
+                    {formatarNumero(l.usada)}
+                    {l.sobras > 0 && <span className="block text-xs text-slate-500">−{formatarNumero(l.sobras)} sobra</span>}
+                  </Td>
+                  <Td direita>{formatarPreco(l.custoUnitario)}</Td>
+                  <td className="px-2 py-1.5">
+                    <input type="hidden" name="material_id" value={l.id} />
+                    <input
+                      name={campo}
+                      inputMode="decimal"
+                      aria-label={`Preço de venda de ${l.artigo}`}
+                      aria-invalid={erro ? true : undefined}
+                      defaultValue={estado.valores?.[campo] ?? valorDecimalInput(l.precoVenda)}
+                      placeholder="—"
+                      className="w-24 rounded-md border-0 px-2 py-1 text-right text-sm tabular-nums ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-blue-700 aria-[invalid=true]:ring-red-500"
+                    />
+                  </td>
+                  <Td direita>{formatarEuro(l.custoTotal)}</Td>
+                  <Td direita>{formatarEuro(l.vendaTotal)}</Td>
+                  <Td direita className={lucro < 0 ? "text-red-700" : undefined}>
+                    {formatarEuro(lucro)}
+                  </Td>
+                  <Td direita>
+                    {l.sobras < l.quantidade && (
+                      <Link href={`/obras/${obraId}/sobra/${l.id}`} className="text-xs font-medium text-blue-800 hover:underline">
+                        Sobra
+                      </Link>
+                    )}
+                  </Td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <div className="flex items-center gap-3">
+        <BotaoSubmeter>Guardar preços de venda</BotaoSubmeter>
+        <p className="text-xs text-slate-500">Preços sem IVA. Linhas a amarelo ainda não têm preço de venda.</p>
+      </div>
+    </form>
+  );
+}

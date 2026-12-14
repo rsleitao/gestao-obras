@@ -5,6 +5,9 @@ const MENSAGENS: Record<string, string> = {
   arquivado: "Registo arquivado.",
   reativado: "Registo reativado.",
   eliminado: "Registo eliminado.",
+  sobra: "Sobra registada.",
+  sobra_anulada: "Sobra anulada.",
+  compra: "Compra registada.",
 };
 
 /** Mensagem de confirmação após redirecionamento (?ok=...). */
