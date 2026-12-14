@@ -290,4 +290,27 @@ set role anon;
 select pg_temp.deve_falhar($q$select public.registar_compra(null, null, null, null, '[]'::jsonb)$q$, 'anon executa registar_compra');
 select pg_temp.deve_falhar($q$select * from public.v_compras$q$, 'anon lê v_compras');
 reset role;
+
+-- =============================================================================
+-- Utilizador de backup: lê tudo (incluindo a conta com 2FA), não altera nada
+-- =============================================================================
+select pg_temp.igual(
+  (select count(*) from pg_roles where rolname = 'backup_leitura' and not rolcanlogin and rolbypassrls and not rolsuper),
+  1, 'backup_leitura criado sem login, com bypassrls e sem superuser');
+select pg_temp.igual(
+  (select count(*) from pg_db_role_setting s join pg_roles r on r.oid = s.setrole
+   where r.rolname = 'backup_leitura' and 'default_transaction_read_only=on' = any (s.setconfig)),
+  1, 'backup_leitura abre sessões só de leitura');
+grant execute on function pg_temp.deve_falhar(text, text), pg_temp.igual(numeric, numeric, text) to backup_leitura;
+set role backup_leitura;
+select pg_temp.igual(case when (select count(*) from public.obras) > 0 and (select count(*) from private.contadores) > 0
+  and (select count(*) from private.utilizadores_autorizados) = 1 and (select count(*) from auth.users) = 2
+  and (select count(*) from auth.mfa_factors) = 0 then 1 else 0 end, 1, 'backup_leitura lê public, private e auth (ignora RLS)');
+select pg_temp.deve_falhar($q$insert into public.clientes (nome) values ('x')$q$, 'backup_leitura insere cliente');
+select pg_temp.deve_falhar($q$update public.obras set nome = 'x'$q$, 'backup_leitura altera obras');
+select pg_temp.deve_falhar($q$delete from public.auditoria$q$, 'backup_leitura apaga auditoria');
+select pg_temp.deve_falhar($q$delete from private.utilizadores_autorizados$q$, 'backup_leitura retira autorizações');
+select pg_temp.deve_falhar($q$update auth.users set email = 'x'$q$, 'backup_leitura altera contas');
+select pg_temp.deve_falhar($q$select public.registar_compra(null, null, null, null, '[]'::jsonb)$q$, 'backup_leitura regista compra');
+reset role;
 \echo 'TODOS OS TESTES PASSARAM'

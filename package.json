@@ -10,6 +10,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "db:test": "bash scripts/db-test.sh",
     "db:types": "bash scripts/db-types.sh",
+    "backup:test": "bash scripts/backup-test.sh",
     "check": "npm run typecheck && npm run lint && npm run db:test"
   },
   "dependencies": {

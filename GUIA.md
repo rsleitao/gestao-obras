@@ -1,0 +1,68 @@
+# Guia de utilização
+
+A aplicação mostra, por obra, quanto custou e quanto foi cobrado ao cliente, e daí o **lucro e a margem**. Os valores são sempre **sem IVA**.
+
+## Entrar
+1. Email e palavra-passe.
+2. Código de 6 dígitos da aplicação autenticadora (Google Authenticator, Microsoft Authenticator ou outra).
+
+Na primeira entrada é pedido para ler um QR code com essa aplicação.
+**Perdeu o telemóvel?** Ver o README, secção *Primeiro acesso*.
+
+## Ordem de trabalho
+
+### 1. Dados base (uma vez, e depois quando surgirem novos)
+| Menu | O que guardar |
+|---|---|
+| **Fornecedores** | Quem vende o material e os subempreiteiros. |
+| **Clientes** | Para quem é a obra. |
+| **Famílias** | Grupos de artigos (ex.: Iluminação, Cabos). O **prefixo** define o código dos artigos: `ILU` → `ILU-0001`, `ILU-0002`… |
+| **Artigos** | Cada material, com **código interno próprio**. O mesmo artigo pode ser comprado a vários fornecedores. Em *Referências dos fornecedores* guarda-se o código que cada um usa. O *preço de venda habitual* é sugerido automaticamente nas obras. |
+
+### 2. Criar a obra
+**Obras → Nova obra.** O código é automático, com o ano da data de início (`2026-001`, `2026-002`…).
+
+O estado da obra pode ser **Orçamento**, **Em curso**, **Concluída** ou **Cancelada**. O **Início** mostra as obras em orçamento e em curso.
+
+### 3. Registar compras
+**Compras → Nova compra**, com os dados da fatura ou guia:
+- Fornecedor, data e nº do documento.
+- Uma linha por artigo: quantidade, custo unitário e desconto, se houver.
+- Cada linha vai para uma obra. Por omissão é a obra escolhida no topo, mas uma compra pode dividir-se por várias obras.
+
+O material comprado fica logo na obra. Não há armazém nem stock.
+
+### 4. Definir os preços de venda
+Na página da obra, tabela **Material**: preencher a coluna **Venda un.** e carregar em **Guardar preços de venda** (guarda tudo de uma vez).
+- As linhas **a amarelo** ainda não têm preço. Enquanto existirem, o lucro da obra está incompleto.
+
+### 5. Mão de obra, deslocações e subempreitadas
+Na página da obra, quadro **Mão de obra, deslocações e outros → + Adicionar**: escolher o tipo, a quantidade (ex.: horas ou km), o custo e o preço cobrado ao cliente.
+
+### 6. Sobras (informação interna)
+Quando sobra material, em **Material → Sobra** escolhe-se o destino:
+- **Passa para outra obra**: o material entra na outra obra com o custo original;
+- **Outra saída**: uso interno, venda avulsa, perda… Pode indicar o valor recuperado.
+
+A sobra sai do custo desta obra. **Nunca aparece no relatório para o cliente.**
+
+### 7. Ver o resultado
+No topo da obra: **custo, venda, lucro e margem**. A lista de **Obras** mostra o mesmo para todas.
+
+## Relatórios e exportação
+Na página da obra, linha **Exportar**:
+- **Relatório interno** (PDF ou Excel): custos, vendas, lucro e sobras. **Só para uso interno.**
+- **Discriminação para o cliente** (PDF ou Excel): material e serviços com os preços de venda. **Não mostra custos, fornecedores, lucro nem sobras.** Não substitui a fatura.
+
+No menu **Relatórios**:
+- **Resultados por obra**: lucro e margem de várias obras, com filtros por datas, estado e cliente.
+- **Compras**: compras por período, fornecedor e obra.
+- **Histórico de preços**: quanto custou um artigo em cada compra e a cada fornecedor. Também está no botão *Histórico de preços* de cada artigo.
+
+## Corrigir e apagar
+- **Compra com erro:** abrir a compra e editar o cabeçalho ou a linha. O custo nas obras atualiza-se, incluindo nas obras que receberam sobras dessa compra.
+- **Arquivar** esconde fornecedores, clientes ou artigos que já não se usam, sem perder o histórico. **Eliminar** só é possível quando o registo não está a ser usado; caso contrário, arquive-o.
+- Todas as alterações ficam registadas (quem, quando e o quê).
+
+## Backup
+Automático todos os domingos, cifrado. Detalhes e restauro: README, secção *Backup semanal*.

@@ -24,6 +24,17 @@ create table if not exists auth.users (
   email text
 );
 
+create table if not exists auth.identities (
+  id      uuid primary key,
+  user_id uuid not null references auth.users (id) on delete cascade
+);
+
+create table if not exists auth.mfa_factors (
+  id      uuid primary key,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  secret  text
+);
+
 create or replace function auth.jwt()
 returns jsonb
 language sql
