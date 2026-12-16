@@ -119,6 +119,17 @@ insert into public.artigo_referencias (id, artigo_id, fornecedor_id, referencia)
   ('ad1cce81-6fd3-4e2b-b76c-6eaa2c3f1767', '212c9cac-3488-4673-a80a-40b1d2d6979c', '68319809-175c-497b-94b0-ba1d7f559796', 'SS280'),
   ('c2fae988-130c-444f-b2c9-7e140a6a898d', '212c9cac-3488-4673-a80a-40b1d2d6979c', 'db5dfd82-2ec5-4d34-8702-8f5c14100fe2', 'SIL280');
 
+-- Fornecedor principal = primeira referência; código do produto = <nº fornecedor>-<código do fornecedor>.
+update public.artigos a
+   set fornecedor_id = r.fornecedor_id, referencia_fornecedor = r.referencia
+  from (select distinct on (artigo_id) artigo_id, fornecedor_id, referencia
+          from public.artigo_referencias order by artigo_id, criado_em, id) r
+ where r.artigo_id = a.id and a.notas = '[DEMO]';
+update public.artigos a
+   set codigo = f.codigo || '-' || a.referencia_fornecedor
+  from public.fornecedores f
+ where f.id = a.fornecedor_id and a.notas = '[DEMO]';
+
 insert into public.obras (id, nome, cliente_id, morada, localidade, estado, data_inicio, data_fim, notas) values
   ('2f07d9ca-b6bb-49e4-9714-9a72f5eed238', 'Remodelação elétrica integral – moradia T3', 'f7242f9e-f171-40ae-8292-679bc1881e54', 'Rua Dr. Simões de Carvalho, 14', 'Tondela', 'concluida', '2026-09-07', '2026-10-16', '[DEMO] Substituição de toda a instalação elétrica e quadro.
 Cliente pagou 50 % de adjudicação.'),
