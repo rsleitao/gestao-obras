@@ -95,7 +95,7 @@ export default async function Pagina({ params, searchParams }: PageProps<"/compr
           <thead>
             <tr>
               <Th>Código</Th>
-              <Th>Ref. fornecedor</Th>
+              <Th>Código no fornecedor</Th>
               <Th>Artigo</Th>
               <Th>Destino</Th>
               <Th direita>Qtd.</Th>
@@ -116,9 +116,16 @@ export default async function Pagina({ params, searchParams }: PageProps<"/compr
                 </Td>
                 <Td className="whitespace-nowrap">
                   {referencias.get(l.artigo_id ?? "")?.join(", ") ?? (
-                    <Link href={`/artigos/${l.artigo_id}`} className="text-slate-400 hover:text-blue-700 hover:underline" title="Adicionar a referência deste fornecedor no artigo">
-                      + adicionar
-                    </Link>
+                    <>
+                      <span className="text-slate-400">—</span>{" "}
+                      <Link
+                        href={`/artigos/${l.artigo_id}`}
+                        className="text-xs text-slate-500 hover:text-blue-700 hover:underline"
+                        title={`Registar no artigo o código que ${c.fornecedor_nome ?? "este fornecedor"} usa para ele (opcional)`}
+                      >
+                        registar
+                      </Link>
+                    </>
                   )}
                 </Td>
                 <Td>
@@ -154,6 +161,12 @@ export default async function Pagina({ params, searchParams }: PageProps<"/compr
             ))}
           </tbody>
         </Tabela>
+        <p className="-mt-3 text-xs text-slate-500">
+          <strong className="font-medium text-slate-600">Código</strong> = código do produto na app (nº do fornecedor principal do artigo
+          e o código dele). <strong className="font-medium text-slate-600">Código no fornecedor</strong> = o código que{" "}
+          {c.fornecedor_nome ?? "este fornecedor"} usa para o artigo, se for diferente; é opcional e serve para o encontrar ao
+          registar compras deste fornecedor.
+        </p>
 
         {c.notas && (
           <Cartao tom="cinza" titulo="Notas">

@@ -599,7 +599,7 @@ export async function relatorioPrecos(supabase: Cliente, f: FiltrosPrecos): Prom
         titulo: "Por fornecedor",
         colunas: [
           col("fornecedor", "Fornecedor", "texto", 24),
-          col("referencia", "Ref. fornecedor", "texto", 14),
+          col("referencia", "Código no fornecedor", "texto", 16),
           col("compras", "Compras", "numero", 8),
           col("quantidade", "Qtd. total", "numero", 9),
           col("minimo", "Mínimo", "preco", 10),
