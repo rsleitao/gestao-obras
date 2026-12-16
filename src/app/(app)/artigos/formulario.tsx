@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import Link from "next/link";
 import { Alerta, Campo, CampoFixo, CampoSelecao, CampoTexto, classeBotao } from "@/components/ui";
 import { BotaoSubmeter } from "@/components/botoes-formulario";
@@ -33,6 +33,7 @@ export function FormularioArtigo({
   opcoesFamilia,
   opcoesFornecedor,
   novo,
+  previsao,
   ajudaPreco = "Opcional, sem IVA. Sugerido ao lançar o artigo numa obra.",
   ajudaPrecoCompra = "Opcional, sem IVA. Atualiza-se sozinho com a compra mais recente.",
 }: {
@@ -41,12 +42,19 @@ export function FormularioArtigo({
   opcoesFamilia: Opcao[];
   opcoesFornecedor: Opcao[];
   novo: boolean;
+  /** Só ao criar: dados para mostrar o código do produto antes de guardar. */
+  previsao?: { codigosFornecedor: Record<string, number>; proximoAutomatico: string };
   ajudaPreco?: string;
   ajudaPrecoCompra?: string;
 }) {
   const [estado, acaoForm] = useActionState(acao, estadoInicial);
   const v = (c: keyof Valores) => estado.valores?.[c] ?? valoresIniciais[c] ?? "";
   const e = (c: keyof Valores) => estado.erros?.[c];
+  const [fornecedor, setFornecedor] = useState(v("fornecedor_id"));
+  const [referencia, setReferencia] = useState(v("referencia_fornecedor"));
+  const numeroFornecedor = previsao?.codigosFornecedor[fornecedor];
+  const codigoPrevisto =
+    numeroFornecedor !== undefined && referencia.trim() ? `${numeroFornecedor}-${referencia.trim()}` : previsao?.proximoAutomatico;
 
   return (
     <form action={acaoForm} key={JSON.stringify(estado.valores ?? {})} className="space-y-5" noValidate>
@@ -60,6 +68,7 @@ export function FormularioArtigo({
           opcoes={opcoesFornecedor}
           defaultValue={v("fornecedor_id")}
           erros={e("fornecedor_id")}
+          onChange={(ev) => setFornecedor(ev.target.value)}
         />
         <Campo
           rotulo="Código fornecedor"
@@ -67,10 +76,16 @@ export function FormularioArtigo({
           maxLength={60}
           defaultValue={v("referencia_fornecedor")}
           erros={e("referencia_fornecedor")}
+          onChange={(ev) => setReferencia(ev.target.value)}
           ajuda={
-            novo
-              ? "Deixe vazio para gerar automaticamente. Com fornecedor, o código do produto fica nº do fornecedor-este código (ex.: 50-efap16A)."
-              : "Alterar não muda o código do produto."
+            novo ? (
+              <>
+                Código do produto: <strong className="text-slate-800">{codigoPrevisto}</strong>
+                {" "}(nº do fornecedor-este código; vazio = automático).
+              </>
+            ) : (
+              "Alterar não muda o código do produto."
+            )
           }
         />
         <CampoSelecao rotulo="Unidade" nome="unidade" required opcoes={opcoesUnidade} defaultValue={v("unidade") || "un"} erros={e("unidade")} />

@@ -32,8 +32,8 @@ export function FormularioEntidade({
         {codigo && (
           <CampoFixo
             rotulo="Código fornecedor"
-            valor={codigo === "novo" ? "Automático" : valoresIniciais.codigo}
-            ajuda={codigo === "novo" ? "Número seguinte, atribuído ao guardar." : "Atribuído automaticamente; não se altera."}
+            valor={valoresIniciais.codigo}
+            ajuda={codigo === "novo" ? "Número seguinte, atribuído automaticamente ao guardar." : "Atribuído automaticamente; não se altera."}
             className="sm:col-span-2 sm:max-w-xs"
           />
         )}

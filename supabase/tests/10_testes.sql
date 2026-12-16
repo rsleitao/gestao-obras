@@ -302,43 +302,43 @@ set role authenticated;
 do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","aal":"aal2","session_id":"5e550000-0000-4000-8000-000000000001"}', false); end $$;
 
 insert into public.artigos (id, descricao, familia_id) values
-  ('40000000-0000-0000-0000-0000000000f1', 'Interruptor (preços)', '30000000-0000-0000-0000-000000000002');
+  ('40000000-0000-0000-0000-00000000fa01', 'Interruptor (preços)', '30000000-0000-0000-0000-000000000002');
 select pg_temp.igual(
-  (select count(*) from public.artigos where id = '40000000-0000-0000-0000-0000000000f1' and preco_venda_revisto_em is null),
+  (select count(*) from public.artigos where id = '40000000-0000-0000-0000-00000000fa01' and preco_venda_revisto_em is null),
   1, 'artigo sem preço não tem data de revisão');
-update public.artigos set preco_venda_habitual = 5 where id = '40000000-0000-0000-0000-0000000000f1';
+update public.artigos set preco_venda_habitual = 5 where id = '40000000-0000-0000-0000-00000000fa01';
 select pg_temp.igual(
-  (select count(*) from public.artigos where id = '40000000-0000-0000-0000-0000000000f1' and preco_venda_revisto_em between now() - interval '1 minute' and now()),
+  (select count(*) from public.artigos where id = '40000000-0000-0000-0000-00000000fa01' and preco_venda_revisto_em between now() - interval '1 minute' and now()),
   1, 'definir preço marca a revisão');
 -- Não é possível forjar uma data de revisão (antiga ou futura).
-update public.artigos set preco_venda_revisto_em = '2020-01-01' where id = '40000000-0000-0000-0000-0000000000f1';
+update public.artigos set preco_venda_revisto_em = '2020-01-01' where id = '40000000-0000-0000-0000-00000000fa01';
 select pg_temp.igual(
-  (select count(*) from public.artigos where id = '40000000-0000-0000-0000-0000000000f1' and preco_venda_revisto_em between now() - interval '1 minute' and now()),
+  (select count(*) from public.artigos where id = '40000000-0000-0000-0000-00000000fa01' and preco_venda_revisto_em between now() - interval '1 minute' and now()),
   1, 'data de revisão é sempre o momento atual');
-update public.artigos set preco_venda_habitual = null where id = '40000000-0000-0000-0000-0000000000f1';
+update public.artigos set preco_venda_habitual = null where id = '40000000-0000-0000-0000-00000000fa01';
 select pg_temp.igual(
-  (select count(*) from public.artigos where id = '40000000-0000-0000-0000-0000000000f1' and preco_venda_revisto_em is null),
+  (select count(*) from public.artigos where id = '40000000-0000-0000-0000-00000000fa01' and preco_venda_revisto_em is null),
   1, 'retirar o preço retira a data de revisão');
-update public.artigos set preco_venda_habitual = 5 where id = '40000000-0000-0000-0000-0000000000f1';
+update public.artigos set preco_venda_habitual = 5 where id = '40000000-0000-0000-0000-00000000fa01';
 
 -- Último custo e custo na revisão (simula uma revisão feita antes da 2.ª compra)
 insert into public.compras (id, fornecedor_id, data, documento) values
   ('60000000-0000-0000-0000-0000000000f1', '10000000-0000-0000-0000-00000000000a', '2026-11-01', 'FT P1'),
   ('60000000-0000-0000-0000-0000000000f2', '10000000-0000-0000-0000-00000000000b', '2026-11-20', 'FT P2');
 insert into public.materiais (id, obra_id, artigo_id, compra_id, quantidade, custo_unitario, desconto_pct, preco_venda_unitario, criado_em) values
-  ('70000000-0000-0000-0000-0000000000f1', '50000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-0000000000f1',
+  ('70000000-0000-0000-0000-0000000000f1', '50000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-00000000fa01',
    '60000000-0000-0000-0000-0000000000f1', 10, 3.00, 0, 4.00, now() - interval '20 days'),
-  ('70000000-0000-0000-0000-0000000000f2', '50000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-0000000000f1',
+  ('70000000-0000-0000-0000-0000000000f2', '50000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-00000000fa01',
    '60000000-0000-0000-0000-0000000000f2', 10, 4.00, 10, null, now() + interval '1 day');
-select pg_temp.igual((select ultimo_custo from public.v_artigos_precos where id = '40000000-0000-0000-0000-0000000000f1'),
+select pg_temp.igual((select ultimo_custo from public.v_artigos_precos where id = '40000000-0000-0000-0000-00000000fa01'),
   3.6000, 'último custo = compra mais recente com desconto (4 × 0,9)');
-select pg_temp.igual((select custo_na_revisao from public.v_artigos_precos where id = '40000000-0000-0000-0000-0000000000f1'),
+select pg_temp.igual((select custo_na_revisao from public.v_artigos_precos where id = '40000000-0000-0000-0000-00000000fa01'),
   3.0000, 'custo conhecido na altura da revisão');
-select pg_temp.igual((select margem_pct_atual from public.v_artigos_precos where id = '40000000-0000-0000-0000-0000000000f1'),
+select pg_temp.igual((select margem_pct_atual from public.v_artigos_precos where id = '40000000-0000-0000-0000-00000000fa01'),
   28.0, 'margem atual (5 − 3,6) / 5');
 
 -- Alterar o preço habitual não mexe em vendas já registadas
-update public.artigos set preco_venda_habitual = 9 where id = '40000000-0000-0000-0000-0000000000f1';
+update public.artigos set preco_venda_habitual = 9 where id = '40000000-0000-0000-0000-00000000fa01';
 select pg_temp.igual((select preco_venda_unitario from public.materiais where id = '70000000-0000-0000-0000-0000000000f1'),
   4.0000, 'preço de venda já registado mantém-se');
 select pg_temp.igual((select count(*) from public.materiais where id = '70000000-0000-0000-0000-0000000000f2' and preco_venda_unitario is null),
@@ -464,12 +464,28 @@ select pg_temp.deve_falhar($q$update public.fornecedores set codigo = 0 where id
 select pg_temp.deve_falhar($q$insert into public.fornecedores (nome, nif) values ('NIF repetido', '503504564')$q$, 'NIF de fornecedor duplicado');
 insert into public.fornecedores (id, nome) values ('10000000-0000-0000-0000-00000000000d', 'Fornecedor D');
 select pg_temp.igual((select codigo from public.fornecedores where id = '10000000-0000-0000-0000-00000000000d'), 51, 'número seguinte ao maior existente');
--- Eliminar o último não faz reutilizar o número
+-- O número previsto no formulário (maior + 1) é o atribuído
+select pg_temp.igual((select max(codigo) + 1 from public.fornecedores), 52, 'previsão do próximo código');
 insert into public.fornecedores (id, nome) values ('10000000-0000-0000-0000-00000000000e', 'Fornecedor E');
+select pg_temp.igual((select codigo from public.fornecedores where id = '10000000-0000-0000-0000-00000000000e'), 52, 'código atribuído = previsto');
 delete from public.fornecedores where id = '10000000-0000-0000-0000-00000000000e';
-insert into public.fornecedores (id, nome) values ('10000000-0000-0000-0000-00000000000e', 'Fornecedor E');
-select pg_temp.igual((select codigo from public.fornecedores where id = '10000000-0000-0000-0000-00000000000e'), 53, 'número de fornecedor eliminado não é reutilizado');
-delete from public.fornecedores where id = '10000000-0000-0000-0000-00000000000e';
+
+-- Obras: maior AAAA-NNN do ano + 1; códigos de outros anos ou manuais não contam
+insert into public.obras (id, codigo, nome, cliente_id, data_inicio) values
+  ('50000000-0000-0000-0000-0000000000f1', '2031-050', 'Obra manual', '20000000-0000-0000-0000-000000000001', '2031-01-01'),
+  ('50000000-0000-0000-0000-0000000000f2', 'X-2031-900', 'Obra outra', '20000000-0000-0000-0000-000000000001', '2031-01-01');
+insert into public.obras (id, nome, cliente_id, data_inicio) values
+  ('50000000-0000-0000-0000-0000000000f3', 'Obra auto', '20000000-0000-0000-0000-000000000001', '2031-02-01'),
+  ('50000000-0000-0000-0000-0000000000f4', 'Obra 2032', '20000000-0000-0000-0000-000000000001', '2032-02-01');
+select pg_temp.igual(((select codigo from public.obras where id = '50000000-0000-0000-0000-0000000000f3') = '2031-051')::int, 1, 'código de obra = maior do ano + 1');
+select pg_temp.igual(((select codigo from public.obras where id = '50000000-0000-0000-0000-0000000000f4') = '2032-001')::int, 1, 'primeira obra do ano');
+delete from public.obras where id in ('50000000-0000-0000-0000-0000000000f1', '50000000-0000-0000-0000-0000000000f2', '50000000-0000-0000-0000-0000000000f3', '50000000-0000-0000-0000-0000000000f4');
+
+-- Artigos sem código do fornecedor: maior <PREFIXO>-NNNN + 1
+insert into public.artigos (id, codigo, descricao) values ('40000000-0000-0000-0000-00000000cd01', 'art-0420', 'Artigo manual');
+insert into public.artigos (id, descricao) values ('40000000-0000-0000-0000-00000000cd02', 'Artigo auto');
+select pg_temp.igual(((select codigo from public.artigos where id = '40000000-0000-0000-0000-00000000cd02') = 'ART-0421')::int, 1, 'código de artigo = maior do prefixo + 1');
+delete from public.artigos where id in ('40000000-0000-0000-0000-00000000cd01', '40000000-0000-0000-0000-00000000cd02');
 
 -- Artigo com fornecedor principal: código <nº fornecedor>-<código do fornecedor>
 insert into public.artigos (id, descricao, fornecedor_id, referencia_fornecedor) values

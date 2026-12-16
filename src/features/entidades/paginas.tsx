@@ -138,7 +138,7 @@ export async function ListaEntidades({ tabela, searchParams }: { tabela: TabelaE
   );
 }
 
-export function NovaEntidade({
+export async function NovaEntidade({
   tabela,
   guardar,
 }: {
@@ -146,11 +146,24 @@ export function NovaEntidade({
   guardar: (anterior: EstadoFormulario, formData: FormData) => Promise<EstadoFormulario>;
 }) {
   const t = TEXTOS[tabela];
+  // Próximo código do fornecedor = maior existente + 1 (a mesma regra da base de dados).
+  let proximo: number | undefined;
+  if (tabela === "fornecedores") {
+    const { supabase } = await exigirSessao();
+    const { data, error } = await supabase.from("fornecedores").select("codigo").order("codigo", { ascending: false }).limit(1);
+    if (error) throw new Error("Erro ao carregar fornecedores.");
+    proximo = (data[0]?.codigo ?? 0) + 1;
+  }
   return (
     <>
       <CabecalhoPagina titulo={t.novo} />
       <Cartao>
-        <FormularioEntidade acao={guardar} valoresIniciais={{}} voltar={`/${tabela}`} codigo={tabela === "fornecedores" ? "novo" : undefined} />
+        <FormularioEntidade
+          acao={guardar}
+          valoresIniciais={{ codigo: proximo === undefined ? null : String(proximo) }}
+          voltar={`/${tabela}`}
+          codigo={tabela === "fornecedores" ? "novo" : undefined}
+        />
       </Cartao>
     </>
   );
