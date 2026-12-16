@@ -39,10 +39,12 @@ export type FiltrosPrecos = { artigo: string };
 export const lerFiltrosPrecos = (p: Parametros): FiltrosPrecos => ({ artigo: uuidOuVazio(um(p, "artigo")) });
 
 export type VarianteObra = "interna" | "cliente" | "material";
-export type FiltrosObra = { id: string; variante: VarianteObra };
+export type FiltrosObra = { id: string; variante: VarianteObra; fornecedores: string[] };
 export const lerFiltrosObra = (p: Parametros): FiltrosObra => {
   const v = um(p, "variante");
-  return { id: uuidOuVazio(um(p, "id")), variante: v === "cliente" || v === "material" ? v : "interna" };
+  // Fornecedores separados por vírgulas (só a lista de material usa este filtro).
+  const fornecedores = [...new Set(um(p, "fornecedores").split(",").map(uuidOuVazio).filter(Boolean))].slice(0, 200);
+  return { id: uuidOuVazio(um(p, "id")), variante: v === "cliente" || v === "material" ? v : "interna", fornecedores };
 };
 
 /** Converte filtros em query string (omite vazios). */

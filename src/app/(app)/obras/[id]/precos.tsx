@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Alerta, Td, Th } from "@/components/ui";
 import { BotaoSubmeter } from "@/components/botoes-formulario";
@@ -25,7 +25,27 @@ export type LinhaMaterial = {
   custoTotal: number;
   vendaTotal: number;
   transferido: boolean;
+  /** Fornecedor da compra de origem (também para material do armazém e sobras). */
+  fornecedorId: string | null;
+  fornecedorNome: string;
 };
+
+const SEM_FORNECEDOR = "sem";
+const chaveFornecedor = (l: LinhaMaterial) => l.fornecedorId ?? SEM_FORNECEDOR;
+
+/** Caixa "Todos" com o estado intermédio quando só alguns estão escolhidos. */
+function CaixaTodos({ todos, alguns, onChange }: { todos: boolean; alguns: boolean; onChange: () => void }) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (ref.current) ref.current.indeterminate = alguns && !todos;
+  }, [todos, alguns]);
+  return (
+    <label className="inline-flex cursor-pointer items-center gap-2 font-medium text-slate-800">
+      <input ref={ref} type="checkbox" checked={todos} onChange={onChange} className="size-4 rounded border-slate-300 accent-blue-600" />
+      Todos
+    </label>
+  );
+}
 
 export function TabelaMateriais({
   obraId,
@@ -39,9 +59,85 @@ export function TabelaMateriais({
   const [estado, acaoForm] = useActionState(acao, estadoInicial);
   const sucesso = estado.mensagem && !estado.erros;
 
+  // Filtro por fornecedor (só altera o que se vê; os preços guardam-se todos).
+  const fornecedores = useMemo(() => {
+    const mapa = new Map<string, { chave: string; nome: string; linhas: number }>();
+    for (const l of linhas) {
+      const chave = chaveFornecedor(l);
+      const f = mapa.get(chave) ?? { chave, nome: l.fornecedorId ? l.fornecedorNome : "Sem fornecedor", linhas: 0 };
+      f.linhas += 1;
+      mapa.set(chave, f);
+    }
+    return [...mapa.values()].sort((a, b) => a.nome.localeCompare(b.nome, "pt"));
+  }, [linhas]);
+  const [escolhidos, setEscolhidos] = useState<Set<string>>(() => new Set(fornecedores.map((f) => f.chave)));
+  const todos = fornecedores.every((f) => escolhidos.has(f.chave));
+  const visiveis = linhas.filter((l) => escolhidos.has(chaveFornecedor(l)));
+  const alternar = (chave: string) =>
+    setEscolhidos((atual) => {
+      const novo = new Set(atual);
+      if (novo.has(chave)) novo.delete(chave);
+      else novo.add(chave);
+      return novo;
+    });
+  const soma = (f: (l: LinhaMaterial) => number) => visiveis.reduce((t, l) => t + f(l), 0);
+  const idsExportar = [...escolhidos].filter((c) => c !== SEM_FORNECEDOR).join(",");
+
   return (
     <form action={acaoForm} className="space-y-4">
       {estado.mensagem && <Alerta tipo={sucesso ? "sucesso" : "erro"}>{estado.mensagem}</Alerta>}
+      {fornecedores.length > 1 && (
+        <fieldset className="rounded-lg bg-slate-50 px-4 py-3 ring-1 ring-slate-200">
+          <legend className="sr-only">Mostrar material dos fornecedores</legend>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+            <span className="font-medium text-slate-700">Fornecedores:</span>
+            <CaixaTodos
+              todos={todos}
+              alguns={escolhidos.size > 0}
+              onChange={() => setEscolhidos(todos ? new Set() : new Set(fornecedores.map((f) => f.chave)))}
+            />
+            {fornecedores.map((f) => (
+              <label key={f.chave} className="inline-flex cursor-pointer items-center gap-2 text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={escolhidos.has(f.chave)}
+                  onChange={() => alternar(f.chave)}
+                  className="size-4 rounded border-slate-300 accent-blue-600"
+                />
+                {f.nome} <span className="text-slate-400">({f.linhas})</span>
+              </label>
+            ))}
+          </div>
+          {!todos && (
+            <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 border-t border-slate-200 pt-2 text-sm text-slate-600">
+              <span>
+                A mostrar {visiveis.length} de {linhas.length} linhas · custo {formatarEuro(soma((l) => l.custoTotal))} · venda{" "}
+                {formatarEuro(soma((l) => l.vendaTotal))}
+              </span>
+              {idsExportar && (
+                <span>
+                  Lista de material destes fornecedores:{" "}
+                  <a
+                    href={`/relatorios/exportar?r=obra&id=${obraId}&variante=material&fornecedores=${idsExportar}&formato=pdf`}
+                    download
+                    className="font-medium text-blue-800 hover:underline"
+                  >
+                    PDF
+                  </a>{" "}
+                  ·{" "}
+                  <a
+                    href={`/relatorios/exportar?r=obra&id=${obraId}&variante=material&fornecedores=${idsExportar}&formato=xlsx`}
+                    download
+                    className="font-medium text-blue-800 hover:underline"
+                  >
+                    Excel
+                  </a>
+                </span>
+              )}
+            </p>
+          )}
+        </fieldset>
+      )}
       <div className="overflow-x-auto">
         <table className="min-w-full divide-y divide-slate-200 text-sm">
           <thead>
@@ -66,7 +162,11 @@ export function TabelaMateriais({
               const erro = estado.erros?.[campo];
               const lucro = l.vendaTotal - l.custoTotal;
               return (
-                <tr key={l.id} className={l.precoVenda == null && l.usada > 0 ? "bg-amber-50/60" : undefined}>
+                <tr
+                  key={l.id}
+                  hidden={!escolhidos.has(chaveFornecedor(l))}
+                  className={l.precoVenda == null && l.usada > 0 ? "bg-amber-50/60" : undefined}
+                >
                   <Td className="whitespace-nowrap">{l.codigo}</Td>
                   <Td className="min-w-40">
                     <span title={l.origemDetalhe}>{l.artigo}</span>
@@ -121,6 +221,13 @@ export function TabelaMateriais({
                 </tr>
               );
             })}
+            {visiveis.length === 0 && (
+              <tr>
+                <td colSpan={12} className="px-3 py-6 text-center text-slate-500">
+                  Escolha pelo menos um fornecedor.
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>

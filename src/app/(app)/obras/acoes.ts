@@ -185,7 +185,7 @@ export async function anularSobra(obraId: string, sobraId: string): Promise<Esta
 
 // --- Outros custos -----------------------------------------------------------
 
-const CAMPOS_CUSTO = ["tipo", "descricao", "data", "quantidade", "unidade", "custo_unitario", "preco_venda_unitario", "fornecedor_id", "notas"] as const;
+const CAMPOS_CUSTO = ["tipo", "descricao", "data", "quantidade", "unidade", "custo_unitario", "preco_venda_unitario", "fornecedor_id", "funcionario_id", "notas"] as const;
 
 const esquemaCusto = z.object({
   tipo: z.enum(Object.keys(TIPOS_CUSTO) as [keyof typeof TIPOS_CUSTO], "Tipo inválido."),
@@ -196,8 +196,11 @@ const esquemaCusto = z.object({
   custo_unitario: decimalObrigatorio(4, "O custo"),
   preco_venda_unitario: decimalOpcional(4),
   fornecedor_id: uuidOpcional,
+  funcionario_id: uuidOpcional,
   notas: textoOpcional(1000),
-});
+})
+  // O funcionário só se aplica à mão de obra.
+  .transform((c) => (c.tipo === "mao_obra" ? c : { ...c, funcionario_id: null }));
 
 export async function guardarCusto(
   obraId: string,

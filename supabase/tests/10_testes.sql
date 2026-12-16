@@ -589,6 +589,37 @@ select pg_temp.deve_falhar($q$select public.saida_stock(null, null, 1, null, nul
 reset role;
 
 -- =============================================================================
+-- Funcionários e mão de obra por funcionário
+-- =============================================================================
+set role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","aal":"aal2","session_id":"5e550000-0000-4000-8000-000000000001"}', false); end $$;
+insert into public.funcionarios (id, nome, funcao, custo_hora, preco_hora) values
+  ('90000000-0000-0000-0000-000000000001', 'João Silva', 'Eletricista', 12, 25),
+  ('90000000-0000-0000-0000-000000000002', 'Rui Costa', 'Ajudante', 8, 15);
+select pg_temp.deve_falhar($q$insert into public.funcionarios (nome) values (' joão silva ')$q$, 'funcionário com nome repetido');
+select pg_temp.deve_falhar($q$insert into public.funcionarios (nome, preco_hora) values ('X', -1)$q$, 'preço/hora negativo');
+select pg_temp.deve_falhar($q$insert into public.funcionarios (nome, telefone) values ('Y', 'abc')$q$, 'telefone inválido');
+insert into public.obra_custos (obra_id, tipo, descricao, quantidade, unidade, custo_unitario, preco_venda_unitario, funcionario_id) values
+  ('50000000-0000-0000-0000-000000000001', 'mao_obra', 'Mão de obra – João Silva', 8, 'h', 12, 25, '90000000-0000-0000-0000-000000000001');
+select pg_temp.deve_falhar($q$insert into public.obra_custos (obra_id, tipo, descricao, custo_unitario, funcionario_id) values ('50000000-0000-0000-0000-000000000001', 'deslocacao', 'Viagem', 10, '90000000-0000-0000-0000-000000000001')$q$,
+  'funcionário só em mão de obra');
+-- Mudar o preço do funcionário não altera lançamentos passados
+update public.funcionarios set preco_hora = 30 where id = '90000000-0000-0000-0000-000000000001';
+select pg_temp.igual((select preco_venda_unitario from public.obra_custos where funcionario_id = '90000000-0000-0000-0000-000000000001'), 25, 'lançamento mantém o preço da altura');
+select pg_temp.deve_falhar($q$delete from public.funcionarios where id = '90000000-0000-0000-0000-000000000001'$q$, 'eliminar funcionário com lançamentos');
+delete from public.funcionarios where id = '90000000-0000-0000-0000-000000000002';
+select pg_temp.igual((select count(*) from public.auditoria where tabela = 'funcionarios'), 4, 'auditoria dos funcionários');
+reset role;
+set role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000002","aal":"aal2","session_id":"5e550000-0000-4000-8000-000000000002"}', false); end $$;
+select pg_temp.igual((select count(*) from public.funcionarios), 0, 'intruso não vê funcionários');
+select pg_temp.deve_falhar($q$insert into public.funcionarios (nome) values ('Intruso')$q$, 'intruso cria funcionário');
+reset role;
+set role anon;
+select pg_temp.deve_falhar($q$select * from public.funcionarios$q$, 'anon lê funcionários');
+reset role;
+
+-- =============================================================================
 -- Utilizador de backup: lê tudo (incluindo a conta com 2FA), não altera nada
 -- =============================================================================
 select pg_temp.igual(

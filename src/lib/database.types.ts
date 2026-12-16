@@ -352,6 +352,45 @@ export type Database = {
         };
         Relationships: [];
       };
+      funcionarios: {
+        Row: {
+          id: string;
+          nome: string;
+          funcao: string | null;
+          telefone: string | null;
+          custo_hora: number | null;
+          preco_hora: number | null;
+          notas: string | null;
+          arquivado: boolean;
+          criado_em: string;
+          atualizado_em: string;
+        };
+        Insert: {
+          id?: string;
+          nome: string;
+          funcao?: string | null;
+          telefone?: string | null;
+          custo_hora?: number | null;
+          preco_hora?: number | null;
+          notas?: string | null;
+          arquivado?: boolean;
+          criado_em?: string;
+          atualizado_em?: string;
+        };
+        Update: {
+          id?: string;
+          nome?: string;
+          funcao?: string | null;
+          telefone?: string | null;
+          custo_hora?: number | null;
+          preco_hora?: number | null;
+          notas?: string | null;
+          arquivado?: boolean;
+          criado_em?: string;
+          atualizado_em?: string;
+        };
+        Relationships: [];
+      };
       materiais: {
         Row: {
           id: string;
@@ -415,6 +454,7 @@ export type Database = {
           notas: string | null;
           criado_em: string;
           atualizado_em: string;
+          funcionario_id: string | null;
         };
         Insert: {
           id?: string;
@@ -430,6 +470,7 @@ export type Database = {
           notas?: string | null;
           criado_em?: string;
           atualizado_em?: string;
+          funcionario_id?: string | null;
         };
         Update: {
           id?: string;
@@ -445,6 +486,7 @@ export type Database = {
           notas?: string | null;
           criado_em?: string;
           atualizado_em?: string;
+          funcionario_id?: string | null;
         };
         Relationships: [];
       };

@@ -27,6 +27,7 @@ Em **Definições → Conta** (ou clicando no email, no fundo do menu):
 |---|---|
 | **Fornecedores** | Quem vende o material e os subempreiteiros. Cada um tem um **Código fornecedor** numérico e único, atribuído automaticamente (o maior existente + 1) e que não se altera. O NIF também não se pode repetir. |
 | **Clientes** | Para quem é a obra. |
+| **Funcionários** | Quem trabalha nas obras, com o **custo por hora** (o que custa à empresa) e o **preço por hora** (o que se cobra ao cliente). |
 | **Famílias** | Opcional. Grupos de artigos (ex.: Iluminação, Cabos), úteis para filtrar a lista. A família de um artigo escolhe-se ao editá-lo. |
 | **Artigos** | Cada produto: descrição, **fornecedor**, **código fornecedor** (o código que esse fornecedor usa), unidade, IVA, **preço de tabela** (sugerido como preço de venda) e **preço de compra**. O **código do produto** gera-se ao criar: `<nº do fornecedor>-<código fornecedor>` (ex.: `50-efap16A`); sem código do fornecedor fica automático (`ART-0001`, …). **Depois de criado não muda**, mesmo que se troque o fornecedor. O mesmo artigo pode ser comprado a outros fornecedores: em *Referências dos fornecedores* guarda-se o código de cada um. |
 
@@ -55,6 +56,7 @@ Menu **Armazém**: o que está em stock, por artigo, com quantidade, custo médi
 
 ### 4. Definir os preços de venda
 Na página da obra, tabela **Material**: preencher a coluna **Venda un.** e carregar em **Guardar preços de venda** (guarda tudo de uma vez).
+- **Filtrar por fornecedor:** as caixas **Fornecedores** por cima da tabela mostram só o material dos fornecedores escolhidos (a caixa **Todos** fica a meio quando só alguns estão escolhidos). Com um filtro ativo aparece o total das linhas visíveis e a **Lista de material** (PDF/Excel) só desses fornecedores.
 - As linhas **a amarelo** ainda não têm preço. Enquanto existirem, o lucro da obra está incompleto.
 
 ### Preço de tabela e revisão
@@ -68,7 +70,7 @@ Cada artigo guarda um **preço de tabela** (preço de venda, sem IVA). Ao regist
 - Em cada linha: **Guardar** um preço novo, ou **Manter** o atual (o aviso volta no fim do próximo intervalo).
 
 ### 5. Mão de obra, deslocações e subempreitadas
-Na página da obra, quadro **Mão de obra, deslocações e outros → + Adicionar**: escolher o tipo, a quantidade (ex.: horas ou km), o custo e o preço cobrado ao cliente.
+Na página da obra, quadro **Mão de obra, deslocações e outros → + Adicionar**: escolher o tipo, a quantidade (ex.: horas ou km), o custo e o preço cobrado ao cliente. Na **mão de obra**, ao escolher o **funcionário** a descrição, a unidade (hora) e os valores por hora dele são preenchidos automaticamente; ficam guardados no lançamento, por isso mudar mais tarde os valores do funcionário não altera obras passadas.
 
 ### 6. Sobras (informação interna)
 Quando sobra material, em **Material → Sobra** escolhe-se o destino:

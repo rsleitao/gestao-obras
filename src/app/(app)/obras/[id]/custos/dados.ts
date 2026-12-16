@@ -1,6 +1,7 @@
 import "server-only";
 import type { criarClienteSupabase } from "@/lib/supabase/server";
 import { buscarTodos } from "@/lib/supabase/paginar";
+import { valorDecimalInput } from "@/lib/formatos";
 
 type Cliente = Awaited<ReturnType<typeof criarClienteSupabase>>;
 
@@ -12,4 +13,21 @@ export async function opcoesFornecedores(supabase: Cliente, atual?: string | nul
     50000,
   );
   return linhas.map((f) => ({ valor: f.id, texto: f.nome }));
+}
+
+export type OpcaoFuncionario = { valor: string; texto: string; custoHora: string; precoHora: string };
+
+/** Funcionários ativos (mais o atual, se estiver arquivado), com os valores por hora. */
+export async function opcoesFuncionarios(supabase: Cliente, atual?: string | null): Promise<OpcaoFuncionario[]> {
+  const filtro = atual ? `arquivado.eq.false,id.eq.${atual}` : "arquivado.eq.false";
+  const { linhas } = await buscarTodos(
+    (de, ate) => supabase.from("funcionarios").select("id, nome, funcao, custo_hora, preco_hora").or(filtro).order("nome").order("id").range(de, ate),
+    10000,
+  );
+  return linhas.map((f) => ({
+    valor: f.id,
+    texto: f.funcao ? `${f.nome} (${f.funcao})` : f.nome,
+    custoHora: valorDecimalInput(f.custo_hora),
+    precoHora: valorDecimalInput(f.preco_hora),
+  }));
 }

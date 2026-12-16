@@ -19,6 +19,7 @@ const GRUPOS: { titulo?: string; ligacoes: { href: string; texto: string; icone:
     ligacoes: [
       { href: "/fornecedores", texto: "Fornecedores", icone: "fornecedores" },
       { href: "/clientes", texto: "Clientes", icone: "clientes" },
+      { href: "/funcionarios", texto: "Funcionários", icone: "funcionarios" },
       { href: "/artigos", texto: "Artigos", icone: "artigos" },
       { href: "/familias", texto: "Famílias", icone: "familias" },
     ],

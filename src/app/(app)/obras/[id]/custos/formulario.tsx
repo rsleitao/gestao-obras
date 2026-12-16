@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import Link from "next/link";
 import { Alerta, Campo, CampoSelecao, CampoTexto, classeBotao } from "@/components/ui";
 import { BotaoSubmeter } from "@/components/botoes-formulario";
@@ -14,23 +14,66 @@ export function FormularioCusto({
   acao,
   valoresIniciais,
   fornecedores,
+  funcionarios,
   voltar,
 }: {
   acao: (anterior: EstadoFormulario, formData: FormData) => Promise<EstadoFormulario>;
   valoresIniciais: Record<string, string>;
   fornecedores: { valor: string; texto: string }[];
+  funcionarios: { valor: string; texto: string; custoHora: string; precoHora: string }[];
   voltar: string;
 }) {
   const [estado, acaoForm] = useActionState(acao, estadoInicial);
   const v = (c: string) => estado.valores?.[c] ?? valoresIniciais[c] ?? "";
   const e = (c: string) => estado.erros?.[c];
+  const [tipo, setTipo] = useState(v("tipo"));
+
+  // Ao escolher o funcionário, sugere a descrição, a unidade (hora) e os valores dele.
+  // Ficam copiados no lançamento: mudar depois o funcionário não altera este custo.
+  function escolherFuncionario(ev: React.ChangeEvent<HTMLSelectElement>) {
+    const f = funcionarios.find((x) => x.valor === ev.target.value);
+    const form = ev.target.form;
+    if (!f || !form) return;
+    const campo = (nome: string) => form.elements.namedItem(nome) as HTMLInputElement | HTMLSelectElement | null;
+    const descricao = campo("descricao");
+    if (descricao && (descricao.value.trim() === "" || descricao.value.startsWith("Mão de obra – "))) {
+      descricao.value = `Mão de obra – ${f.texto}`;
+    }
+    const unidade = campo("unidade");
+    if (unidade) unidade.value = "h";
+    const custo = campo("custo_unitario");
+    if (custo && f.custoHora) custo.value = f.custoHora;
+    const venda = campo("preco_venda_unitario");
+    if (venda && f.precoHora) venda.value = f.precoHora;
+  }
 
   return (
     <form action={acaoForm} key={JSON.stringify(estado.valores ?? {})} className="space-y-5" noValidate>
       {estado.mensagem && <Alerta>{estado.mensagem}</Alerta>}
       <div className="grid gap-4 sm:grid-cols-2">
-        <CampoSelecao rotulo="Tipo" nome="tipo" required opcoes={opcoesTipo} defaultValue={v("tipo")} erros={e("tipo")} />
+        <CampoSelecao
+          rotulo="Tipo"
+          nome="tipo"
+          required
+          opcoes={opcoesTipo}
+          defaultValue={v("tipo")}
+          erros={e("tipo")}
+          onChange={(ev) => setTipo(ev.target.value)}
+        />
         <Campo rotulo="Data" nome="data" type="date" required defaultValue={v("data")} erros={e("data")} />
+        {tipo === "mao_obra" && (
+          <CampoSelecao
+            rotulo="Funcionário"
+            nome="funcionario_id"
+            vazio="— Nenhum —"
+            opcoes={funcionarios}
+            defaultValue={v("funcionario_id")}
+            erros={e("funcionario_id")}
+            onChange={escolherFuncionario}
+            ajuda={funcionarios.length === 0 ? "Crie os funcionários em Dados base › Funcionários." : "Preenche a descrição e os valores por hora do funcionário."}
+            className="sm:col-span-2"
+          />
+        )}
         <Campo rotulo="Descrição" nome="descricao" required maxLength={300} defaultValue={v("descricao")} erros={e("descricao")} className="sm:col-span-2" />
         <Campo rotulo="Quantidade" nome="quantidade" inputMode="decimal" required defaultValue={v("quantidade")} erros={e("quantidade")} />
         <CampoSelecao rotulo="Unidade" nome="unidade" required opcoes={opcoesUnidade} defaultValue={v("unidade")} erros={e("unidade")} />

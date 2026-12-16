@@ -72,6 +72,8 @@ export default async function Pagina({ params, searchParams }: PageProps<"/obras
     custoTotal: n(m.custo_total),
     vendaTotal: n(m.venda_total),
     transferido: m.origem_material_id != null,
+    fornecedorId: m.fornecedor_id,
+    fornecedorNome: m.fornecedor_nome ?? "—",
   }));
 
   const custos = custosR.linhas;

@@ -44,9 +44,13 @@ export async function relatorioObra(supabase: Cliente, f: FiltrosObra): Promise<
   if (f.variante === "material") {
     // Lista de material: tudo o que ficou na obra, somado por artigo, sem preços.
     const grupos = new Map<string, Linha & { quantidade: number }>();
+    const soFornecedores = f.fornecedores.length > 0 ? new Set(f.fornecedores) : null;
+    const nomesFornecedores = new Map<string, string>();
     for (const m of materiaisR.linhas) {
       const usada = m.quantidade_usada ?? 0;
       if (usada <= 0) continue;
+      if (soFornecedores && !(m.fornecedor_id && soFornecedores.has(m.fornecedor_id))) continue;
+      if (m.fornecedor_id) nomesFornecedores.set(m.fornecedor_id, m.fornecedor_nome ?? "");
       const chave = m.artigo_id ?? "";
       const g = grupos.get(chave) ?? { codigo: m.artigo_codigo, descricao: m.artigo_descricao, unidade: m.artigo_unidade, quantidade: 0 };
       g.quantidade = Math.round((g.quantidade + usada) * 1000) / 1000;
@@ -60,6 +64,9 @@ export async function relatorioObra(supabase: Cliente, f: FiltrosObra): Promise<
         { rotulo: "Cliente", valor: r.cliente_nome ?? "" },
         ...(morada ? [{ rotulo: "Local", valor: morada }] : []),
         ...(r.data_inicio ? [{ rotulo: "Período", valor: periodo(r.data_inicio, r.data_fim ?? "") }] : []),
+        ...(soFornecedores
+          ? [{ rotulo: "Fornecedores", valor: [...nomesFornecedores.values()].sort((a, b) => a.localeCompare(b, "pt")).join(", ") || "—" }]
+          : []),
       ],
       resumo: [{ rotulo: "Artigos diferentes", valor: material.length, tipo: "numero" }],
       seccoes: [

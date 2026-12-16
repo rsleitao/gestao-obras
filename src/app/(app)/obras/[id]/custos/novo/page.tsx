@@ -6,7 +6,7 @@ import { hojeISO } from "@/lib/formatos";
 import { CabecalhoPagina, Cartao } from "@/components/ui";
 import { guardarCusto } from "../../../acoes";
 import { FormularioCusto } from "../formulario";
-import { opcoesFornecedores } from "../dados";
+import { opcoesFornecedores, opcoesFuncionarios } from "../dados";
 
 export const metadata: Metadata = { title: "Novo custo" };
 
@@ -26,6 +26,7 @@ export default async function Pagina({ params }: PageProps<"/obras/[id]/custos/n
           acao={guardarCusto.bind(null, id, null)}
           valoresIniciais={{ tipo: "mao_obra", unidade: "h", data: hojeISO(), quantidade: "1" }}
           fornecedores={await opcoesFornecedores(supabase)}
+          funcionarios={await opcoesFuncionarios(supabase)}
           voltar={`/obras/${id}#custos`}
         />
       </Cartao>
