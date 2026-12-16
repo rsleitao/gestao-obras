@@ -33,8 +33,8 @@ export function FormularioArtigo({
   opcoesFamilia,
   opcoesFornecedor,
   novo,
-  ajudaPreco = "Opcional. Sugerido ao lançar o artigo numa obra.",
-  ajudaPrecoCompra = "Opcional. Atualiza-se sozinho com a compra mais recente.",
+  ajudaPreco = "Opcional, sem IVA. Sugerido ao lançar o artigo numa obra.",
+  ajudaPrecoCompra = "Opcional, sem IVA. Atualiza-se sozinho com a compra mais recente.",
 }: {
   acao: (anterior: EstadoFormulario, formData: FormData) => Promise<EstadoFormulario>;
   valoresIniciais: Valores;
@@ -69,14 +69,14 @@ export function FormularioArtigo({
           erros={e("referencia_fornecedor")}
           ajuda={
             novo
-              ? "O código que o fornecedor usa. O código do produto fica nº do fornecedor-este código (ex.: 50-efap16A). Deixe vazio para gerar automaticamente (ex.: TOM-0001)."
+              ? "Deixe vazio para gerar automaticamente. Com fornecedor, o código do produto fica nº do fornecedor-este código (ex.: 50-efap16A)."
               : "Alterar não muda o código do produto."
           }
         />
         <CampoSelecao rotulo="Unidade" nome="unidade" required opcoes={opcoesUnidade} defaultValue={v("unidade") || "un"} erros={e("unidade")} />
         <CampoSelecao rotulo="IVA" nome="iva_taxa" required opcoes={opcoesIva} defaultValue={v("iva_taxa") || "23"} erros={e("iva_taxa")} />
         <Campo
-          rotulo="Preço de tabela (€, sem IVA)"
+          rotulo="Preço de tabela"
           nome="preco_venda_habitual"
           inputMode="decimal"
           placeholder="0,00"
@@ -85,7 +85,7 @@ export function FormularioArtigo({
           ajuda={ajudaPreco}
         />
         <Campo
-          rotulo="Preço de compra (€, sem IVA)"
+          rotulo="Preço de compra"
           nome="preco_compra"
           inputMode="decimal"
           placeholder="0,00"
@@ -93,27 +93,29 @@ export function FormularioArtigo({
           erros={e("preco_compra")}
           ajuda={ajudaPrecoCompra}
         />
-        <CampoSelecao
-          rotulo="Família"
-          nome="familia_id"
-          vazio="— Sem família —"
-          opcoes={opcoesFamilia}
-          defaultValue={v("familia_id")}
-          erros={e("familia_id")}
-          ajuda="Opcional. Ajuda a filtrar e a gerar códigos automáticos."
-        />
-        {!novo && (
-          <Campo
-            rotulo="Código do produto"
-            nome="codigo"
-            maxLength={70}
-            required
-            defaultValue={v("codigo")}
-            erros={e("codigo")}
-            ajuda="Definido na criação. Só o altere se estiver errado."
-          />
-        )}
         <CampoTexto rotulo="Notas" nome="notas" maxLength={2000} defaultValue={v("notas")} erros={e("notas")} className="sm:col-span-2" />
+        {!novo && (
+          <>
+            <CampoSelecao
+              rotulo="Família"
+              nome="familia_id"
+              vazio="— Sem família —"
+              opcoes={opcoesFamilia}
+              defaultValue={v("familia_id")}
+              erros={e("familia_id")}
+              ajuda="Opcional. Ajuda a filtrar a lista de artigos."
+            />
+            <Campo
+              rotulo="Código do produto"
+              nome="codigo"
+              maxLength={70}
+              required
+              defaultValue={v("codigo")}
+              erros={e("codigo")}
+              ajuda="Definido na criação. Só o altere se estiver errado."
+            />
+          </>
+        )}
       </div>
       <div className="flex gap-2">
         <BotaoSubmeter>Guardar</BotaoSubmeter>
