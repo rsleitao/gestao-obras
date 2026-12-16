@@ -25,13 +25,13 @@ Em **Definições → Conta** (ou clicando no email, no fundo do menu):
 ### 1. Dados base (uma vez, e depois quando surgirem novos)
 | Menu | O que guardar |
 |---|---|
-| **Fornecedores** | Quem vende o material e os subempreiteiros. Cada um tem um **Código fornecedor** numérico e único (vazio = número seguinte). O NIF também não se pode repetir. |
+| **Fornecedores** | Quem vende o material e os subempreiteiros. Cada um tem um **Código fornecedor** numérico e único, atribuído automaticamente (o maior existente + 1) e que não se altera. O NIF também não se pode repetir. |
 | **Clientes** | Para quem é a obra. |
 | **Famílias** | Opcional. Grupos de artigos (ex.: Iluminação, Cabos), úteis para filtrar a lista. A família de um artigo escolhe-se ao editá-lo. |
 | **Artigos** | Cada produto: descrição, **fornecedor**, **código fornecedor** (o código que esse fornecedor usa), unidade, IVA, **preço de tabela** (sugerido como preço de venda) e **preço de compra**. O **código do produto** gera-se ao criar: `<nº do fornecedor>-<código fornecedor>` (ex.: `50-efap16A`); sem código do fornecedor fica automático (`ART-0001`, …). **Depois de criado não muda**, mesmo que se troque o fornecedor. O mesmo artigo pode ser comprado a outros fornecedores: em *Referências dos fornecedores* guarda-se o código de cada um. |
 
 ### 2. Criar a obra
-**Obras → Nova obra.** O código é automático, com o ano da data de início (`2026-001`, `2026-002`…).
+**Obras → Nova obra.** O código é automático, com o ano da data de início (`2026-001`, `2026-002`…) e não se altera.
 
 O estado da obra pode ser **Orçamento**, **Em curso**, **Concluída** ou **Cancelada**. O **Início** mostra as obras em orçamento e em curso.
 

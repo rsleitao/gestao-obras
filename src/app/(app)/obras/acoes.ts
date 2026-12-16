@@ -22,15 +22,10 @@ import {
 
 // --- Obra ---------------------------------------------------------------------
 
-const CAMPOS_OBRA = ["codigo", "nome", "cliente_id", "morada", "localidade", "concelho_dico", "estado", "data_inicio", "data_fim", "notas"] as const;
+const CAMPOS_OBRA = ["nome", "cliente_id", "morada", "localidade", "concelho_dico", "estado", "data_inicio", "data_fim", "notas"] as const;
 
 const esquemaObra = z
   .object({
-    codigo: z
-      .string()
-      .trim()
-      .toUpperCase()
-      .refine((v) => v === "" || /^[A-Z0-9][A-Z0-9._/-]{1,29}$/.test(v), "Letras, números, - . _ / (2 a 30 caracteres)."),
     nome: textoObrigatorio(200, "O nome"),
     cliente_id: uuidObrigatorio("O cliente"),
     morada: textoOpcional(300),
@@ -55,9 +50,7 @@ async function guardarObra(id: string | null, formData: FormData): Promise<Estad
   if (!r.success) return errosValidacao(r.error, valores);
 
   if (id) {
-    if (r.data.codigo === "") {
-      return { mensagem: "Corrija os campos assinalados.", erros: { codigo: ["O código é obrigatório."] }, valores };
-    }
+    // O código da obra é gerado ao criar e não faz parte da edição.
     const { error } = await supabase.from("obras").update(r.data).eq("id", id);
     if (error) return { mensagem: mensagemErro(error, "guardar obra"), valores };
     revalidatePath("/obras");

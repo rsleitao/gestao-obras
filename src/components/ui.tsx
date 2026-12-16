@@ -216,6 +216,17 @@ export function Campo({ rotulo, nome, erros, ajuda, className, ...input }: BaseC
   );
 }
 
+/** Valor só de leitura (ex.: códigos automáticos). Não é enviado no formulário. */
+export function CampoFixo({ rotulo, valor, ajuda, className }: { rotulo: string; valor: ReactNode; ajuda?: ReactNode; className?: string }) {
+  return (
+    <div className={className}>
+      <span className="mb-1 block text-sm font-medium text-slate-700">{rotulo}</span>
+      <p className="rounded-md bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-900 ring-1 ring-inset ring-slate-200">{valor}</p>
+      {ajuda && <p className="mt-1 text-xs text-slate-500">{ajuda}</p>}
+    </div>
+  );
+}
+
 export function CampoSelecao({
   rotulo,
   nome,

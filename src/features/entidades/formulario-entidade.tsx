@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import Link from "next/link";
-import { Alerta, Campo, CampoTexto, classeBotao } from "@/components/ui";
+import { Alerta, Campo, CampoFixo, CampoTexto, classeBotao } from "@/components/ui";
 import { BotaoSubmeter } from "@/components/botoes-formulario";
 import { estadoInicial, type EstadoFormulario } from "@/lib/formulario";
 
@@ -17,7 +17,7 @@ export function FormularioEntidade({
   acao: (anterior: EstadoFormulario, formData: FormData) => Promise<EstadoFormulario>;
   valoresIniciais: Valores;
   voltar: string;
-  /** Fornecedores: campo "Código fornecedor" (opcional ao criar). */
+  /** Fornecedores: mostra o "Código fornecedor" (automático, só de leitura). */
   codigo?: "novo" | "editar";
 }) {
   const [estado, acaoForm] = useActionState(acao, estadoInicial);
@@ -30,19 +30,10 @@ export function FormularioEntidade({
       {estado.mensagem && <Alerta>{estado.mensagem}</Alerta>}
       <div className="grid gap-4 sm:grid-cols-2">
         {codigo && (
-          <Campo
+          <CampoFixo
             rotulo="Código fornecedor"
-            nome="codigo"
-            inputMode="numeric"
-            maxLength={6}
-            required={codigo === "editar"}
-            defaultValue={v("codigo")}
-            erros={e("codigo")}
-            ajuda={
-              codigo === "novo"
-                ? "Número único. Deixe vazio para usar o número seguinte."
-                : "Número único. Mudá-lo não altera o código dos produtos já criados."
-            }
+            valor={codigo === "novo" ? "Automático" : valoresIniciais.codigo}
+            ajuda={codigo === "novo" ? "Número seguinte, atribuído ao guardar." : "Atribuído automaticamente; não se altera."}
             className="sm:col-span-2 sm:max-w-xs"
           />
         )}

@@ -463,7 +463,13 @@ select pg_temp.deve_falhar($q$insert into public.fornecedores (nome, codigo) val
 select pg_temp.deve_falhar($q$update public.fornecedores set codigo = 0 where id = '10000000-0000-0000-0000-00000000000c'$q$, 'código de fornecedor 0 ao editar');
 select pg_temp.deve_falhar($q$insert into public.fornecedores (nome, nif) values ('NIF repetido', '503504564')$q$, 'NIF de fornecedor duplicado');
 insert into public.fornecedores (id, nome) values ('10000000-0000-0000-0000-00000000000d', 'Fornecedor D');
-select pg_temp.igual((select codigo from public.fornecedores where id = '10000000-0000-0000-0000-00000000000d'), 4, 'número seguinte livre');
+select pg_temp.igual((select codigo from public.fornecedores where id = '10000000-0000-0000-0000-00000000000d'), 51, 'número seguinte ao maior existente');
+-- Eliminar o último não faz reutilizar o número
+insert into public.fornecedores (id, nome) values ('10000000-0000-0000-0000-00000000000e', 'Fornecedor E');
+delete from public.fornecedores where id = '10000000-0000-0000-0000-00000000000e';
+insert into public.fornecedores (id, nome) values ('10000000-0000-0000-0000-00000000000e', 'Fornecedor E');
+select pg_temp.igual((select codigo from public.fornecedores where id = '10000000-0000-0000-0000-00000000000e'), 53, 'número de fornecedor eliminado não é reutilizado');
+delete from public.fornecedores where id = '10000000-0000-0000-0000-00000000000e';
 
 -- Artigo com fornecedor principal: código <nº fornecedor>-<código do fornecedor>
 insert into public.artigos (id, descricao, fornecedor_id, referencia_fornecedor) values

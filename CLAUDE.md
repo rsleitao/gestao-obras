@@ -8,7 +8,9 @@ Idioma da interface, código de domínio e mensagens: **português de Portugal**
 
 ## Modelo (não mudar sem rever a migração e os testes)
 - Cada linha de compra é um lote (`materiais`) afeto a uma obra OU ao armazém (`obra_id` nulo).
-- Fornecedores têm `codigo` numérico único (0/vazio = número seguinte).
+- Fornecedores têm `codigo` numérico único (0/vazio = maior existente + 1). Na app os códigos
+  automáticos (fornecedor, produto, obra) são só de leitura; a BD aceita um código explícito na
+  criação (para importações).
 - `artigos`: código do produto gerado na criação como `<codigo fornecedor>-<referencia_fornecedor>`
   (ou `<PREFIXO família>-0001`) e depois fixo; único sem distinguir maiúsculas. O par
   `fornecedor_id`/`referencia_fornecedor` é o fornecedor principal e é espelhado em

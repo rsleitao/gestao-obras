@@ -18,7 +18,6 @@ import {
 } from "@/lib/validacao";
 
 const CAMPOS = [
-  "codigo",
   "descricao",
   "fornecedor_id",
   "referencia_fornecedor",
@@ -32,11 +31,6 @@ const CAMPOS = [
 
 const esquema = z
   .object({
-    codigo: z
-      .string()
-      .trim()
-      .max(70, "Máximo de 70 caracteres.")
-      .refine((v) => v === "" || (v.length >= 2 && !/[\u0000-\u001f\u007f]/.test(v)), "Mínimo de 2 caracteres."),
     descricao: textoObrigatorio(300, "A descrição"),
     fornecedor_id: uuidOpcional,
     referencia_fornecedor: textoOpcional(60),
@@ -63,12 +57,7 @@ async function guardar(id: string | null, formData: FormData): Promise<EstadoFor
   if (!r.success) return errosValidacao(r.error, valores);
 
   if (id) {
-    if (r.data.codigo === "") {
-      return errosValidacao(
-        new z.ZodError([{ code: "custom", path: ["codigo"], message: "O código é obrigatório.", input: "" }]),
-        valores,
-      );
-    }
+    // O código do produto é fixo depois de criado: não faz parte da edição.
     const { error } = await supabase.from("artigos").update(r.data).eq("id", id);
     if (error) return { mensagem: mensagemErro(error, "guardar artigo"), valores };
     revalidatePath("/artigos");

@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import Link from "next/link";
-import { Alerta, Campo, CampoSelecao, CampoTexto, classeBotao } from "@/components/ui";
+import { Alerta, Campo, CampoFixo, CampoSelecao, CampoTexto, classeBotao } from "@/components/ui";
 import { BotaoSubmeter } from "@/components/botoes-formulario";
 import { estadoInicial, type EstadoFormulario } from "@/lib/formulario";
 import { ESTADOS_OBRA } from "@/lib/formatos";
@@ -52,14 +52,10 @@ export function FormularioObra({
         />
         <Campo rotulo="Data de início" nome="data_inicio" type="date" defaultValue={v("data_inicio")} erros={e("data_inicio")} />
         <Campo rotulo="Data de fim" nome="data_fim" type="date" defaultValue={v("data_fim")} erros={e("data_fim")} />
-        <Campo
+        <CampoFixo
           rotulo="Código"
-          nome="codigo"
-          maxLength={30}
-          required={!novo}
-          defaultValue={v("codigo")}
-          erros={e("codigo")}
-          ajuda={novo ? "Deixe vazio para gerar automaticamente (ex.: 2026-001)." : undefined}
+          valor={novo ? "Automático" : valoresIniciais.codigo}
+          ajuda={novo ? "Gerado ao guardar (ex.: 2026-001)." : "Gerado automaticamente; não se altera."}
         />
         <CampoTexto rotulo="Notas" nome="notas" maxLength={4000} defaultValue={v("notas")} erros={e("notas")} className="sm:col-span-2" />
       </div>

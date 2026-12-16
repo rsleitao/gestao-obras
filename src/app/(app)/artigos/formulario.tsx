@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import Link from "next/link";
-import { Alerta, Campo, CampoSelecao, CampoTexto, classeBotao } from "@/components/ui";
+import { Alerta, Campo, CampoFixo, CampoSelecao, CampoTexto, classeBotao } from "@/components/ui";
 import { BotaoSubmeter } from "@/components/botoes-formulario";
 import { estadoInicial, type EstadoFormulario } from "@/lib/formulario";
 import { TAXAS_IVA, UNIDADES_ARTIGO } from "@/lib/formatos";
@@ -105,15 +105,7 @@ export function FormularioArtigo({
               erros={e("familia_id")}
               ajuda="Opcional. Ajuda a filtrar a lista de artigos."
             />
-            <Campo
-              rotulo="Código do produto"
-              nome="codigo"
-              maxLength={70}
-              required
-              defaultValue={v("codigo")}
-              erros={e("codigo")}
-              ajuda="Definido na criação. Só o altere se estiver errado."
-            />
+            <CampoFixo rotulo="Código do produto" valor={valoresIniciais.codigo} ajuda="Gerado na criação; não se altera." />
           </>
         )}
       </div>
