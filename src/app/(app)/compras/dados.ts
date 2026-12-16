@@ -2,6 +2,7 @@ import "server-only";
 import type { criarClienteSupabase } from "@/lib/supabase/server";
 import { buscarTodos } from "@/lib/supabase/paginar";
 import type { OpcaoArtigo } from "./seletor-artigo";
+import { ARMAZEM } from "./calculo";
 
 type Cliente = Awaited<ReturnType<typeof criarClienteSupabase>>;
 type Opcao = { valor: string; texto: string };
@@ -25,7 +26,7 @@ export async function carregarOpcoes(
       .limit(1000),
     buscarTodos(
       (de, ate) =>
-        supabase.from("artigos").select("id, codigo, descricao, unidade, preco_venda_habitual").or(filtro(incluir.artigo)).order("codigo").order("id").range(de, ate),
+        supabase.from("artigos").select("id, codigo, descricao, unidade, preco_venda_habitual, preco_compra").or(filtro(incluir.artigo)).order("codigo").order("id").range(de, ate),
       50000,
     ),
     buscarTodos((de, ate) => supabase.from("artigo_referencias").select("artigo_id, fornecedor_id, referencia").order("id").range(de, ate), 100000),
@@ -40,13 +41,18 @@ export async function carregarOpcoes(
   }
 
   const fornecedores: Opcao[] = fornecedoresR.linhas.map((f) => ({ valor: f.id, texto: f.nome }));
-  const obras: Opcao[] = obrasR.data.map((o) => ({ valor: o.id, texto: `${o.codigo} · ${o.nome}` }));
+  // Destinos de uma linha de compra: o armazém (stock) ou uma obra.
+  const obras: Opcao[] = [
+    { valor: ARMAZEM, texto: "Armazém (stock)" },
+    ...obrasR.data.map((o) => ({ valor: o.id, texto: `${o.codigo} · ${o.nome}` })),
+  ];
   const artigos: OpcaoArtigo[] = artigosR.linhas.map((a) => ({
     id: a.id,
     codigo: a.codigo,
     descricao: a.descricao,
     unidade: a.unidade,
     precoVenda: a.preco_venda_habitual,
+    precoCompra: a.preco_compra,
     refs: refs.get(a.id) ?? [],
   }));
   return { fornecedores, obras, artigos };

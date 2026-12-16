@@ -14,3 +14,6 @@ export function totalLinha(quantidade: string, custo: string, desconto: string) 
 }
 
 export const decimalParaInput = (v: number | null) => (v == null ? "" : String(v).replace(".", ","));
+
+/** Valor do campo "obra" que representa o armazém (obra_id nulo na base de dados). */
+export const ARMAZEM = "armazem";

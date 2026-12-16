@@ -46,6 +46,9 @@ export type Database = {
           criado_em: string;
           atualizado_em: string;
           preco_venda_revisto_em: string | null;
+          fornecedor_id: string | null;
+          referencia_fornecedor: string | null;
+          preco_compra: number | null;
         };
         Insert: {
           id?: string;
@@ -60,6 +63,9 @@ export type Database = {
           criado_em?: string;
           atualizado_em?: string;
           preco_venda_revisto_em?: string | null;
+          fornecedor_id?: string | null;
+          referencia_fornecedor?: string | null;
+          preco_compra?: number | null;
         };
         Update: {
           id?: string;
@@ -74,6 +80,9 @@ export type Database = {
           criado_em?: string;
           atualizado_em?: string;
           preco_venda_revisto_em?: string | null;
+          fornecedor_id?: string | null;
+          referencia_fornecedor?: string | null;
+          preco_compra?: number | null;
         };
         Relationships: [];
       };
@@ -309,6 +318,7 @@ export type Database = {
           arquivado: boolean;
           criado_em: string;
           atualizado_em: string;
+          codigo: number;
         };
         Insert: {
           id?: string;
@@ -323,6 +333,7 @@ export type Database = {
           arquivado?: boolean;
           criado_em?: string;
           atualizado_em?: string;
+          codigo?: number;
         };
         Update: {
           id?: string;
@@ -337,13 +348,14 @@ export type Database = {
           arquivado?: boolean;
           criado_em?: string;
           atualizado_em?: string;
+          codigo?: number;
         };
         Relationships: [];
       };
       materiais: {
         Row: {
           id: string;
-          obra_id: string;
+          obra_id: string | null;
           artigo_id: string;
           compra_id: string | null;
           origem_material_id: string | null;
@@ -358,7 +370,7 @@ export type Database = {
         };
         Insert: {
           id?: string;
-          obra_id: string;
+          obra_id?: string | null;
           artigo_id: string;
           compra_id?: string | null;
           origem_material_id?: string | null;
@@ -373,7 +385,7 @@ export type Database = {
         };
         Update: {
           id?: string;
-          obra_id?: string;
+          obra_id?: string | null;
           artigo_id?: string;
           compra_id?: string | null;
           origem_material_id?: string | null;
@@ -499,6 +511,7 @@ export type Database = {
           motivo: string | null;
           criado_em: string;
           atualizado_em: string;
+          para_armazem: boolean;
         };
         Insert: {
           id?: string;
@@ -511,6 +524,7 @@ export type Database = {
           motivo?: string | null;
           criado_em?: string;
           atualizado_em?: string;
+          para_armazem?: boolean;
         };
         Update: {
           id?: string;
@@ -523,6 +537,7 @@ export type Database = {
           motivo?: string | null;
           criado_em?: string;
           atualizado_em?: string;
+          para_armazem?: boolean;
         };
         Relationships: [];
       };
@@ -589,6 +604,8 @@ export type Database = {
           notas: string | null;
           criado_em: string | null;
           atualizado_em: string | null;
+          em_armazem: boolean | null;
+          origem_armazem: boolean | null;
         };
         Relationships: [];
       };
@@ -642,13 +659,33 @@ export type Database = {
           valor_recuperado_total: number | null;
           motivo: string | null;
           criado_em: string | null;
+          para_armazem: boolean | null;
+          origem_armazem: boolean | null;
+        };
+        Relationships: [];
+      };
+      v_stock: {
+        Row: {
+          artigo_id: string | null;
+          artigo_codigo: string | null;
+          artigo_descricao: string | null;
+          artigo_unidade: string | null;
+          familia_id: string | null;
+          arquivado: boolean | null;
+          preco_venda_habitual: number | null;
+          preco_compra: number | null;
+          quantidade: number | null;
+          valor: number | null;
+          custo_medio: number | null;
+          lotes: number | null;
+          entrada_mais_antiga: string | null;
         };
         Relationships: [];
       };
     };
     Functions: {
       atualizar_precos_venda: {
-        Args: { p_obra_id: string; p_precos: Json };
+        Args: { p_obra_id: string | null; p_precos: Json | null };
         Returns: number;
       };
       nivel_sessao: {
@@ -656,15 +693,19 @@ export type Database = {
         Returns: string;
       };
       registar_compra: {
-        Args: { p_fornecedor_id: string; p_data: string; p_documento: string; p_notas: string; p_linhas: Json };
+        Args: { p_fornecedor_id: string | null; p_data: string | null; p_documento: string | null; p_notas: string | null; p_linhas: Json | null };
         Returns: string;
+      };
+      saida_stock: {
+        Args: { p_artigo_id: string | null; p_destino_obra_id: string | null; p_quantidade: number | null; p_data: string | null; p_preco_venda: number | null; p_motivo: string | null };
+        Returns: number;
       };
       sessoes_ativas: {
         Args: Record<string, never>;
         Returns: { id: string | null; criada_em: string | null; ultima_atividade: string | null; nivel: string | null; atual: boolean | null; navegador: string | null; ip: string | null }[];
       };
       terminar_sessao: {
-        Args: { p_sessao: string };
+        Args: { p_sessao: string | null };
         Returns: boolean;
       };
     };

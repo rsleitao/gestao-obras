@@ -38,11 +38,12 @@ export function lerFiltrosCompras(p: Parametros, hoje: string): FiltrosCompras {
 export type FiltrosPrecos = { artigo: string };
 export const lerFiltrosPrecos = (p: Parametros): FiltrosPrecos => ({ artigo: uuidOuVazio(um(p, "artigo")) });
 
-export type FiltrosObra = { id: string; variante: "interna" | "cliente" };
-export const lerFiltrosObra = (p: Parametros): FiltrosObra => ({
-  id: uuidOuVazio(um(p, "id")),
-  variante: um(p, "variante") === "cliente" ? "cliente" : "interna",
-});
+export type VarianteObra = "interna" | "cliente" | "material";
+export type FiltrosObra = { id: string; variante: VarianteObra };
+export const lerFiltrosObra = (p: Parametros): FiltrosObra => {
+  const v = um(p, "variante");
+  return { id: uuidOuVazio(um(p, "id")), variante: v === "cliente" || v === "material" ? v : "interna" };
+};
 
 /** Converte filtros em query string (omite vazios). */
 export function paraQuery(filtros: Record<string, string | boolean>) {

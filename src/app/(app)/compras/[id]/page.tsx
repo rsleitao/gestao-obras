@@ -6,7 +6,7 @@ import { buscarTodos } from "@/lib/supabase/paginar";
 import { idValido } from "@/lib/validacao";
 import { formatarData, formatarEuro, formatarNumero, formatarPreco } from "@/lib/formatos";
 import { MensagemOk } from "@/components/mensagem-ok";
-import { CabecalhoPagina, Cartao, Indicador, LinkBotao, Tabela, Td, Th } from "@/components/ui";
+import { CabecalhoPagina, Cartao, Distintivo, Indicador, LinkBotao, Tabela, Td, Th } from "@/components/ui";
 import { BotaoAnular } from "@/components/botao-acao";
 import { eliminarCompra, eliminarLinha } from "../acoes";
 
@@ -97,7 +97,7 @@ export default async function Pagina({ params, searchParams }: PageProps<"/compr
               <Th>Código</Th>
               <Th>Ref. fornecedor</Th>
               <Th>Artigo</Th>
-              <Th>Obra</Th>
+              <Th>Destino</Th>
               <Th direita>Qtd.</Th>
               <Th direita>Custo un.</Th>
               <Th direita>Desc.</Th>
@@ -125,14 +125,20 @@ export default async function Pagina({ params, searchParams }: PageProps<"/compr
                   {l.artigo_descricao}
                   {(l.quantidade_sobras ?? 0) > 0 && (
                     <span className="block text-slate-500">
-                      {formatarNumero(l.quantidade_sobras)} {l.artigo_unidade} em sobras
+                      {formatarNumero(l.quantidade_sobras)} {l.artigo_unidade} {l.obra_id ? "em sobras" : "já saíram do armazém"}
                     </span>
                   )}
                 </Td>
                 <Td>
-                  <Link href={`/obras/${l.obra_id}`} className="hover:underline">
-                    {obras.get(l.obra_id ?? "") ?? "—"}
-                  </Link>
+                  {l.obra_id ? (
+                    <Link href={`/obras/${l.obra_id}`} className="hover:underline">
+                      {obras.get(l.obra_id) ?? "—"}
+                    </Link>
+                  ) : (
+                    <Link href={`/armazem/${l.artigo_id}`} className="hover:underline">
+                      <Distintivo cor="azul">Armazém</Distintivo>
+                    </Link>
+                  )}
                 </Td>
                 <Td direita>
                   {formatarNumero(l.quantidade)} {l.artigo_unidade}
@@ -157,7 +163,7 @@ export default async function Pagina({ params, searchParams }: PageProps<"/compr
 
         <Cartao tom="vermelho" titulo="Eliminar compra">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-slate-600">Elimina a compra e todas as linhas (o material sai das obras).</p>
+            <p className="text-sm text-slate-600">Elimina a compra e todas as linhas (o material sai das obras e do armazém).</p>
             <BotaoAnular acao={eliminarCompra.bind(null, id)} mensagem="Eliminar esta compra e todas as linhas? Não pode ser desfeito." texto="Eliminar compra" perigo />
           </div>
         </Cartao>

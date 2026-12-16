@@ -69,7 +69,7 @@ SQL
 TABELAS="$(assinatura "$ORIG")"
 [ "$TABELAS" = "$(assinatura "$NOVA")" ] || { echo "FALHA: tabelas diferentes"; exit 1; }
 IFS=',' read -r -a LISTA <<< "$TABELAS,auth.users,auth.identities,auth.mfa_factors"
-for t in "${LISTA[@]}" public.v_obras_resumo public.v_materiais; do
+for t in "${LISTA[@]}" public.v_obras_resumo public.v_materiais public.v_stock; do
   q="select count(*) || ':' || coalesce(md5(string_agg(x::text, '|' order by x::text)), '-') from $t x"
   a="$("${PSQL[@]}" -d "$ORIG" -A -t -c "$q")"
   b="$("${PSQL[@]}" -d "$NOVA" -A -t -c "$q")"
@@ -85,6 +85,7 @@ echo "   OK"
 echo "7. Depois do restauro a aplicação continua a criar registos (auditoria e códigos)"
 "${PSQL[@]}" -d "$NOVA" -A -t >/dev/null <<'SQL'
 insert into public.clientes (nome) values ('Cliente criado após restauro');
+insert into public.fornecedores (nome) values ('Fornecedor criado após restauro');
 insert into public.artigos (familia_id, descricao, unidade)
 select id, 'Artigo criado após restauro', 'un' from public.familias where prefixo is not null order by nome limit 1;
 SQL

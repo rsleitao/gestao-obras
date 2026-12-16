@@ -25,7 +25,7 @@ export default async function Pagina({ params, searchParams }: PageProps<"/artig
     supabase.from("artigos").select("*").eq("id", id).maybeSingle(),
     supabase.from("familias").select("id, nome, familia_pai_id, arquivado").order("nome"),
     supabase.from("artigo_referencias").select("id, fornecedor_id, referencia").eq("artigo_id", id).order("referencia"),
-    buscarTodos((de, ate) => supabase.from("fornecedores").select("id, nome, arquivado").order("nome").order("id").range(de, ate), 50000),
+    buscarTodos((de, ate) => supabase.from("fornecedores").select("id, codigo, nome, arquivado").order("nome").order("id").range(de, ate), 50000),
   ]);
   if (artigoR.error || familiasR.error || referenciasR.error) {
     throw new Error("Erro ao carregar o artigo.");
@@ -38,6 +38,11 @@ export default async function Pagina({ params, searchParams }: PageProps<"/artig
     .map((f) => ({ valor: f.id, texto: f.caminho }));
   const nomeFornecedor = new Map(fornecedoresR.linhas.map((f) => [f.id, f.nome]));
   const opcoesFornecedor = fornecedoresR.linhas.filter((f) => !f.arquivado).map((f) => ({ valor: f.id, texto: f.nome }));
+  const opcoesPrincipal = fornecedoresR.linhas
+    .filter((f) => !f.arquivado || f.id === artigo.fornecedor_id)
+    .map((f) => ({ valor: f.id, texto: `${f.nome} (${f.codigo})` }));
+  const ePrincipal = (r: { fornecedor_id: string; referencia: string }) =>
+    r.fornecedor_id === artigo.fornecedor_id && r.referencia === artigo.referencia_fornecedor;
 
   return (
     <>
@@ -59,8 +64,10 @@ export default async function Pagina({ params, searchParams }: PageProps<"/artig
               ...artigo,
               iva_taxa: String(artigo.iva_taxa),
               preco_venda_habitual: valorDecimalInput(artigo.preco_venda_habitual),
+              preco_compra: valorDecimalInput(artigo.preco_compra),
             }}
             opcoesFamilia={opcoesFamilia}
+            opcoesFornecedor={opcoesPrincipal}
             novo={false}
             ajudaPreco={
               artigo.preco_venda_revisto_em
@@ -72,7 +79,7 @@ export default async function Pagina({ params, searchParams }: PageProps<"/artig
 
         <Cartao tom="violeta" titulo="Referências dos fornecedores">
           <p className="mb-4 text-sm text-slate-600">
-            O código que cada fornecedor usa para este artigo. Facilita encontrar o artigo ao lançar compras.
+            O código que cada fornecedor usa para este artigo. Facilita encontrar o artigo ao lançar compras de qualquer um deles.
           </p>
           {referenciasR.data.length === 0 ? (
             <Vazio>Sem referências registadas.</Vazio>
@@ -90,13 +97,19 @@ export default async function Pagina({ params, searchParams }: PageProps<"/artig
                   {referenciasR.data.map((r) => (
                     <tr key={r.id}>
                       <Td>{nomeFornecedor.get(r.fornecedor_id) ?? "—"}</Td>
-                      <Td className="whitespace-nowrap">{r.referencia}</Td>
+                      <Td className="whitespace-nowrap">
+                        {r.referencia} {ePrincipal(r) && <Distintivo cor="azul">Principal</Distintivo>}
+                      </Td>
                       <Td direita>
-                        <form action={removerReferencia.bind(null, id, r.id)}>
-                          <BotaoConfirmar variante="secundario" mensagem={`Remover a referência ${r.referencia}?`}>
-                            Remover
-                          </BotaoConfirmar>
-                        </form>
+                        {ePrincipal(r) ? (
+                          <span className="text-xs text-slate-500">Altera-se nos dados acima</span>
+                        ) : (
+                          <form action={removerReferencia.bind(null, id, r.id)}>
+                            <BotaoConfirmar variante="secundario" mensagem={`Remover a referência ${r.referencia}?`}>
+                              Remover
+                            </BotaoConfirmar>
+                          </form>
+                        )}
                       </Td>
                     </tr>
                   ))}

@@ -5,14 +5,16 @@ import { exigirSessao } from "@/lib/auth";
 import { mensagemErro } from "@/lib/erros";
 import { errosValidacao, type EstadoFormulario } from "@/lib/formulario";
 import { idValido, lerCampos } from "@/lib/validacao";
-import { CAMPOS_ENTIDADE, esquemaEntidade, type TabelaEntidade } from "./esquema";
+import { CAMPOS_ENTIDADE, codigoFornecedor, esquemaEntidade, type TabelaEntidade } from "./esquema";
 
 export async function guardarEntidade(tabela: TabelaEntidade, id: string | null, formData: FormData): Promise<EstadoFormulario> {
   const { supabase } = await exigirSessao();
   if (id !== null && !idValido(id)) return { mensagem: "Registo inválido." };
 
-  const valores = lerCampos(formData, CAMPOS_ENTIDADE);
-  const r = esquemaEntidade.safeParse(valores);
+  const comCodigo = tabela === "fornecedores";
+  const valores = lerCampos(formData, comCodigo ? [...CAMPOS_ENTIDADE, "codigo"] : CAMPOS_ENTIDADE);
+  const esquema = comCodigo ? esquemaEntidade.extend({ codigo: codigoFornecedor(id === null) }) : esquemaEntidade;
+  const r = esquema.safeParse(valores);
   if (!r.success) return errosValidacao(r.error, valores);
 
   const { error } = id

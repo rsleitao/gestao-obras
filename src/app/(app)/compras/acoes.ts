@@ -15,6 +15,7 @@ import {
   textoOpcional,
   uuidObrigatorio,
 } from "@/lib/validacao";
+import { ARMAZEM } from "./calculo";
 
 const MAX_LINHAS = 500;
 
@@ -26,9 +27,16 @@ const esquemaCabecalho = z.object({
 });
 const CAMPOS_CABECALHO = ["fornecedor_id", "data", "documento", "notas"] as const;
 
+// Destino da linha: uma obra ou o armazém (obra_id nulo).
+const destino = z
+  .string()
+  .trim()
+  .refine((v) => v === ARMAZEM || idValido(v), "Escolha a obra ou o armazém.")
+  .transform((v) => (v === ARMAZEM ? null : v));
+
 const esquemaLinha = z.object({
   artigo_id: uuidObrigatorio("O artigo"),
-  obra_id: uuidObrigatorio("A obra"),
+  obra_id: destino,
   quantidade: decimalObrigatorio(3, "A quantidade").refine((v) => v > 0, "Tem de ser maior que zero."),
   custo_unitario: decimalObrigatorio(4, "O custo"),
   desconto_pct: decimalOpcional(2).refine((v) => v == null || v <= 100, "Máximo 100%."),
@@ -87,6 +95,7 @@ export async function registarCompra(_anterior: EstadoFormulario, formData: Form
 
   revalidatePath("/compras");
   revalidatePath("/obras", "layout");
+  revalidatePath("/armazem", "layout");
   redirect(`/compras/${id}?ok=compra`);
 }
 
@@ -103,6 +112,7 @@ export async function atualizarCompra(id: string, _anterior: EstadoFormulario, f
   if (error) return { mensagem: mensagemErro(error, "atualizar compra"), valores };
   revalidatePath("/compras", "layout");
   revalidatePath("/obras", "layout");
+  revalidatePath("/armazem", "layout");
   redirect(`/compras/${id}?ok=guardado`);
 }
 
@@ -117,6 +127,7 @@ export async function eliminarCompra(id: string): Promise<EstadoFormulario> {
   if (count === 0) return { mensagem: "Compra não encontrada." };
   revalidatePath("/compras", "layout");
   revalidatePath("/obras", "layout");
+  revalidatePath("/armazem", "layout");
   redirect("/compras?ok=eliminado");
 }
 
@@ -142,6 +153,7 @@ export async function guardarLinha(
 
   revalidatePath("/compras", "layout");
   revalidatePath("/obras", "layout");
+  revalidatePath("/armazem", "layout");
   redirect(`/compras/${compraId}?ok=guardado`);
 }
 
@@ -156,5 +168,6 @@ export async function eliminarLinha(compraId: string, materialId: string): Promi
   if (count === 0) return { mensagem: "Linha não encontrada." };
   revalidatePath("/compras", "layout");
   revalidatePath("/obras", "layout");
+  revalidatePath("/armazem", "layout");
   redirect(`/compras/${compraId}?ok=eliminado`);
 }

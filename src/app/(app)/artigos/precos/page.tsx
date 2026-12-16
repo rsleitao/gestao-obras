@@ -35,7 +35,7 @@ export default async function Pagina({ searchParams }: PageProps<"/artigos/preco
     <>
       <CabecalhoPagina
         titulo="Preços a rever"
-        descricao="Preços de venda habituais (sem IVA) que precisam de atenção. Mudar um preço aqui não altera vendas já registadas nas obras."
+        descricao="Preços de tabela (sem IVA) que precisam de atenção. Mudar um preço aqui não altera vendas já registadas nas obras."
         acoes={
           <LinkBotao variante="secundario" href="/artigos">
             Todos os artigos

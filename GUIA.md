@@ -25,10 +25,10 @@ Em **Definições → Conta** (ou clicando no email, no fundo do menu):
 ### 1. Dados base (uma vez, e depois quando surgirem novos)
 | Menu | O que guardar |
 |---|---|
-| **Fornecedores** | Quem vende o material e os subempreiteiros. |
+| **Fornecedores** | Quem vende o material e os subempreiteiros. Cada um tem um **Código fornecedor** numérico e único (vazio = número seguinte). O NIF também não se pode repetir. |
 | **Clientes** | Para quem é a obra. |
-| **Famílias** | Grupos de artigos (ex.: Iluminação, Cabos). O **prefixo** define o código dos artigos: `ILU` → `ILU-0001`, `ILU-0002`… |
-| **Artigos** | Cada material, com **código interno próprio**. O mesmo artigo pode ser comprado a vários fornecedores. Em *Referências dos fornecedores* guarda-se o código que cada um usa. O *preço de venda habitual* é sugerido automaticamente nas obras. |
+| **Famílias** | Opcional. Grupos de artigos (ex.: Iluminação, Cabos), úteis para filtrar. O **prefixo** dá o código aos artigos sem código do fornecedor: `ILU` → `ILU-0001`… |
+| **Artigos** | Cada produto: descrição, **fornecedor**, **código fornecedor** (o código que esse fornecedor usa), unidade, IVA, **preço de tabela** (sugerido como preço de venda) e **preço de compra**. O **código do produto** gera-se ao criar: `<nº do fornecedor>-<código fornecedor>` (ex.: `50-efap16A`); sem código do fornecedor fica `TOM-0001`, etc. **Depois de criado não muda**, mesmo que se troque o fornecedor. O mesmo artigo pode ser comprado a outros fornecedores: em *Referências dos fornecedores* guarda-se o código de cada um. |
 
 ### 2. Criar a obra
 **Obras → Nova obra.** O código é automático, com o ano da data de início (`2026-001`, `2026-002`…).
@@ -41,17 +41,25 @@ O **concelho** é obrigatório (por agora, os 24 concelhos do distrito de Viseu)
 **Compras → Nova compra**, com os dados da fatura ou guia:
 - Fornecedor, data e nº do documento.
 - Uma linha por artigo: quantidade, custo unitário e desconto, se houver.
-- Cada linha vai para uma obra. Por omissão é a obra escolhida no topo, mas uma compra pode dividir-se por várias obras.
+- Cada linha vai para uma **obra** ou para o **Armazém (stock)**. Por omissão é o destino escolhido no topo, mas uma compra pode dividir-se.
+- O custo vem preenchido com o **preço de compra** do artigo e o preço de venda com o **preço de tabela**; ambos podem ser alterados.
 
-O material comprado fica logo na obra. Não há armazém nem stock.
+O **preço de compra** do artigo atualiza-se sozinho com a compra mais recente (pode também ser alterado à mão). Compras antigas lançadas depois não o mudam.
+
+### 3a. Armazém
+Menu **Armazém**: o que está em stock, por artigo, com quantidade, custo médio e valor.
+- **Atribuir** (ou, na obra, **Material do armazém**): escolher a obra, a quantidade e o preço de venda. O material entra na obra **ao custo a que foi comprado; sai primeiro o mais antigo**. Se não houver quantidade suficiente, nada sai.
+- **Outra saída**: partido, uso interno, acerto de contagem… (com motivo). Não conta em nenhuma obra.
+- **Últimos movimentos**: cada saída pode ser **anulada** (o material volta ao stock).
+- O material em armazém não tem preço de venda: define-se ao atribuí-lo a uma obra.
 
 ### 4. Definir os preços de venda
 Na página da obra, tabela **Material**: preencher a coluna **Venda un.** e carregar em **Guardar preços de venda** (guarda tudo de uma vez).
 - As linhas **a amarelo** ainda não têm preço. Enquanto existirem, o lucro da obra está incompleto.
 
-### Preços de venda habituais e revisão
-Cada artigo guarda um **preço de venda habitual**. Ao registar uma compra, esse preço é sugerido automaticamente em cada linha.
-- **Mudar o preço habitual nunca altera vendas já registadas.** Cada linha de material guarda o preço com que foi vendida.
+### Preço de tabela e revisão
+Cada artigo guarda um **preço de tabela** (preço de venda, sem IVA). Ao registar uma compra ou atribuir material do armazém, esse preço é sugerido automaticamente.
+- **Mudar o preço de tabela nunca altera vendas já registadas.** Cada linha de material guarda o preço com que foi vendida.
 - **Artigos → Preços a rever** (o número também aparece no Início) lista os artigos que precisam de atenção:
   - **Abaixo do custo**: o preço é inferior ao último custo de compra;
   - **Custo subiu**: comprou-se mais caro desde a última revisão. Aparece o preço que mantém a mesma margem;
@@ -65,6 +73,7 @@ Na página da obra, quadro **Mão de obra, deslocações e outros → + Adiciona
 ### 6. Sobras (informação interna)
 Quando sobra material, em **Material → Sobra** escolhe-se o destino:
 - **Passa para outra obra**: o material entra na outra obra com o custo original;
+- **Volta ao armazém**: entra no stock com o custo original e pode depois ser atribuído a outra obra;
 - **Outra saída**: uso interno, venda avulsa, perda… Pode indicar o valor recuperado.
 
 A sobra sai do custo desta obra. **Nunca aparece no relatório para o cliente.**
@@ -81,6 +90,7 @@ O **Início** junta tudo:
 ## Relatórios e exportação
 Na página da obra, linha **Exportar**:
 - **Relatório interno** (PDF ou Excel): custos, vendas, lucro e sobras. **Só para uso interno.**
+- **Lista de material** (PDF ou Excel): todos os artigos aplicados na obra, somados (ex.: 25 tomadas, 300 m de fio), **só com quantidades**, sem preços. Serve para o cliente ou para a equipa.
 - **Discriminação para o cliente** (PDF ou Excel): material e serviços com os preços de venda. **Não mostra custos, fornecedores, lucro nem sobras.** Não substitui a fatura.
 
 No menu **Relatórios**:

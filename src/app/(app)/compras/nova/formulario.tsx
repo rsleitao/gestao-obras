@@ -6,7 +6,7 @@ import { Alerta, Botao, Campo, CampoSelecao, CampoTexto, classeBotao } from "@/c
 import { estadoInicial, type EstadoFormulario } from "@/lib/formulario";
 import { formatarEuro } from "@/lib/formatos";
 import { ListaArtigos, SeletorArtigo, type OpcaoArtigo } from "../seletor-artigo";
-import { decimalParaInput, totalLinha } from "../calculo";
+import { ARMAZEM, decimalParaInput, totalLinha } from "../calculo";
 
 type Opcao = { valor: string; texto: string };
 type Linha = {
@@ -77,7 +77,7 @@ export function FormularioCompra({
           quantidade: l.quantidade,
           custo_unitario: l.custo_unitario,
           desconto_pct: l.desconto_pct,
-          preco_venda_unitario: l.preco_venda_unitario,
+          preco_venda_unitario: l.obra_id === ARMAZEM ? "" : l.preco_venda_unitario,
           notas: l.notas,
         }))));
     startTransition(() => despachar(fd));
@@ -108,7 +108,7 @@ export function FormularioCompra({
           erros={erro("documento")}
         />
         <CampoSelecao
-          rotulo="Obra (por omissão)"
+          rotulo="Destino (por omissão)"
           nome="obra_padrao"
           vazio="— Escolha —"
           opcoes={obras}
@@ -118,7 +118,7 @@ export function FormularioCompra({
             setLinhas((ls) => ls.map((l) => (l.obra_id === obraPadrao || l.obra_id === "" ? { ...l, obra_id: nova } : l)));
             setObraPadrao(nova);
           }}
-          ajuda="Cada linha pode ir para uma obra diferente."
+          ajuda="Uma obra ou o armazém. Cada linha pode ter um destino diferente."
         />
       </div>
 
@@ -129,7 +129,7 @@ export function FormularioCompra({
             <thead className="bg-slate-50 text-left font-medium whitespace-nowrap text-slate-600">
               <tr>
                 <th className="px-2 py-2">Artigo</th>
-                <th className="px-2 py-2">Obra</th>
+                <th className="px-2 py-2">Destino</th>
                 <th className="px-2 py-2 text-right">Qtd.</th>
                 <th className="px-2 py-2 text-right">Custo un.</th>
                 <th className="px-2 py-2 text-right">Desc. %</th>
@@ -156,6 +156,7 @@ export function FormularioCompra({
                         onEscolher={(a) =>
                           alterar(l.chave, {
                             artigo_id: a?.id ?? "",
+                            ...(a && l.custo_unitario === "" && { custo_unitario: decimalParaInput(a.precoCompra) }),
                             ...(a && l.preco_venda_unitario === "" && { preco_venda_unitario: decimalParaInput(a.precoVenda) }),
                           })
                         }
@@ -163,13 +164,13 @@ export function FormularioCompra({
                     </td>
                     <td className="px-2 py-2">
                       <select
-                        aria-label={`Obra da linha ${i + 1}`}
+                        aria-label={`Destino da linha ${i + 1}`}
                         value={l.obra_id}
                         aria-invalid={erroLinha(i, "obra_id") ? true : undefined}
                         onChange={(e) => alterar(l.chave, { obra_id: e.target.value })}
                         className={`${classeCelula} min-w-44`}
                       >
-                        <option value="">— Obra —</option>
+                        <option value="">— Destino —</option>
                         {obras.map((o) => (
                           <option key={o.valor} value={o.valor}>
                             {o.texto}
@@ -184,10 +185,11 @@ export function FormularioCompra({
                           aria-label={`${{ quantidade: "Quantidade", custo_unitario: "Custo unitário", desconto_pct: "Desconto", preco_venda_unitario: "Preço de venda" }[campo]} da linha ${i + 1}`}
                           aria-invalid={erroLinha(i, campo) ? true : undefined}
                           title={erroLinha(i, campo)?.join(" ")}
-                          value={l[campo]}
+                          value={campo === "preco_venda_unitario" && l.obra_id === ARMAZEM ? "" : l[campo]}
+                          disabled={campo === "preco_venda_unitario" && l.obra_id === ARMAZEM}
                           placeholder={campo === "desconto_pct" ? "0" : campo === "preco_venda_unitario" ? "—" : ""}
                           onChange={(e) => alterar(l.chave, { [campo]: e.target.value })}
-                          className={`${classeCelula} w-28 text-right ${campo === "quantidade" ? "" : "pr-6"}`}
+                          className={`${classeCelula} w-28 text-right disabled:bg-slate-100 ${campo === "quantidade" ? "" : "pr-6"}`}
                         />
                         {campo !== "quantidade" && (
                           <span aria-hidden="true" className="pointer-events-none absolute top-2 right-4 flex h-8 items-center text-slate-500">
@@ -234,7 +236,8 @@ export function FormularioCompra({
           </ul>
         )}
         <p className="mt-2 text-sm text-slate-500">
-          Valores sem IVA. O preço de venda vem do preço habitual do artigo e pode ser definido mais tarde na página da obra.
+          Valores sem IVA. O custo vem do preço de compra do artigo e o preço de venda do preço de tabela; ambos podem ser alterados. O
+          material que vai para o armazém só tem preço de venda quando for atribuído a uma obra.
         </p>
       </div>
 

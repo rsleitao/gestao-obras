@@ -28,10 +28,11 @@ if [ "$existentes" != "0" ]; then
   exit 1
 fi
 
-# Tabelas que as próprias migrações preenchem (definições por omissão, concelhos):
+# Tabelas que as próprias migrações preenchem (definições por omissão, concelhos,
+# contador dos códigos de fornecedor):
 # se o backup as tiver, as linhas do backup substituem as das migrações; se for
 # um backup anterior a essa migração, ficam as das migrações.
-SEMEADAS=(public.definicoes public.concelhos)
+SEMEADAS=(public.definicoes public.concelhos private.contadores)
 LIMPAR=()
 for t in "${SEMEADAS[@]}"; do
   if grep -q "^COPY $t " "$TMP/dados.sql"; then LIMPAR+=(-c "delete from $t"); fi

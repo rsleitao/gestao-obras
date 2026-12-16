@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { exigirSessao } from "@/lib/auth";
 import { descendentes, ordenarArvore } from "@/features/familias/arvore";
-import { formatarData, formatarPreco, UNIDADES_ARTIGO } from "@/lib/formatos";
+import { formatarPreco, UNIDADES_ARTIGO } from "@/lib/formatos";
 import { idValido, termoPesquisa } from "@/lib/validacao";
 import { MensagemOk } from "@/components/mensagem-ok";
 import {
@@ -36,23 +36,30 @@ export default async function Pagina({ searchParams }: PageProps<"/artigos">) {
     .order("nome");
   if (erroFamilias) throw new Error("Erro ao carregar famílias.");
   const arvore = ordenarArvore(familias);
-  const caminhos = new Map(arvore.map((f) => [f.id, f.caminho]));
 
   let consulta = supabase
     .from("artigos")
-    .select("id, codigo, descricao, familia_id, unidade, iva_taxa, preco_venda_habitual, preco_venda_revisto_em, arquivado", { count: "exact" })
+    .select("id, codigo, descricao, fornecedor_id, referencia_fornecedor, unidade, iva_taxa, preco_venda_habitual, preco_compra, notas, arquivado", { count: "exact" })
     .order("codigo")
     .range((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA - 1);
   if (!arquivados) consulta = consulta.eq("arquivado", false);
-  if (q) consulta = consulta.or(`codigo.ilike.%${q}%,descricao.ilike.%${q}%`);
+  if (q) consulta = consulta.or(`codigo.ilike.%${q}%,descricao.ilike.%${q}%,referencia_fornecedor.ilike.%${q}%`);
   if (familiaParam) consulta = consulta.in("familia_id", [...descendentes(familias, familiaParam)]);
 
   const { data, count, error } = await consulta;
   if (error) throw new Error("Erro ao carregar artigos.");
 
+  const idsFornecedores = [...new Set(data.map((a) => a.fornecedor_id).filter((v): v is string => v != null))];
+  const fornecedores = new Map<string, string>();
+  if (idsFornecedores.length) {
+    const { data: fs, error: erroF } = await supabase.from("fornecedores").select("id, nome").in("id", idsFornecedores);
+    if (erroF) throw new Error("Erro ao carregar fornecedores.");
+    for (const f of fs) fornecedores.set(f.id, f.nome);
+  }
+
   return (
     <>
-      <CabecalhoPagina titulo="Artigos" descricao="Catálogo interno. Cada artigo tem um código próprio, qualquer que seja o fornecedor." acoes={
+      <CabecalhoPagina titulo="Artigos" descricao="Catálogo de produtos. O código do produto é o nº do fornecedor seguido do código que o fornecedor usa (ex.: 50-efap16A)." acoes={
           <>
             <LinkBotao variante="secundario" href="/artigos/precos">
               Preços a rever
@@ -64,7 +71,7 @@ export default async function Pagina({ searchParams }: PageProps<"/artigos">) {
       <MensagemOk ok={params.ok} />
       <BarraPesquisa
         q={q}
-        placeholder="Código ou descrição"
+        placeholder="Código, código do fornecedor ou descrição"
         arquivados={arquivados}
         extra={
           <select
@@ -90,31 +97,45 @@ export default async function Pagina({ searchParams }: PageProps<"/artigos">) {
         <Tabela>
           <thead>
             <tr>
-              <Th>Código</Th>
+              <Th>Código produto</Th>
               <Th>Descrição</Th>
-              <Th>Família</Th>
               <Th>Unid.</Th>
               <Th direita>IVA</Th>
-              <Th direita>Preço venda</Th>
-              <Th>Revisto em</Th>
+              <Th direita>Preço de tabela</Th>
+              <Th direita>Preço de compra</Th>
+              <Th>Notas</Th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {data.map((a) => (
               <tr key={a.id} className="hover:bg-blue-50/40">
                 <Td className="whitespace-nowrap">
-                  <Link href={`/artigos/${a.id}`} className="text-blue-800 hover:underline">
+                  <Link href={`/artigos/${a.id}`} className="font-medium text-blue-800 hover:underline">
                     {a.codigo}
                   </Link>
                 </Td>
                 <Td>
                   {a.descricao} {a.arquivado && <Distintivo>Arquivado</Distintivo>}
+                  {a.fornecedor_id && (
+                    <span className="block text-xs text-slate-500">
+                      {fornecedores.get(a.fornecedor_id)}
+                      {a.referencia_fornecedor && ` · ${a.referencia_fornecedor}`}
+                    </span>
+                  )}
                 </Td>
-                <Td className="text-slate-600">{a.familia_id ? caminhos.get(a.familia_id) : "—"}</Td>
                 <Td><abbr title={UNIDADES_ARTIGO[a.unidade as keyof typeof UNIDADES_ARTIGO]} className="no-underline">{a.unidade}</abbr></Td>
                 <Td direita>{a.iva_taxa}%</Td>
                 <Td direita>{formatarPreco(a.preco_venda_habitual)}</Td>
-                <Td className="whitespace-nowrap text-slate-600">{formatarData(a.preco_venda_revisto_em)}</Td>
+                <Td direita>{formatarPreco(a.preco_compra)}</Td>
+                <Td>
+                  {a.notas ? (
+                    <span className="line-clamp-1 max-w-56 text-slate-600" title={a.notas}>
+                      {a.notas}
+                    </span>
+                  ) : (
+                    "—"
+                  )}
+                </Td>
               </tr>
             ))}
           </tbody>

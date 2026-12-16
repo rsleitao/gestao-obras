@@ -25,7 +25,7 @@ export default async function Pagina() {
         ))}
       </div>
       <p className="mt-6 text-sm text-slate-600">
-        O relatório de cada obra (interno, com custos e lucro, ou a discriminação para o cliente, só com preços de venda) está na página da própria obra.
+        O relatório de cada obra (interno, com custos e lucro; a discriminação para o cliente, só com preços de venda; ou a lista de material, só com quantidades) está na página da própria obra.
       </p>
     </>
   );

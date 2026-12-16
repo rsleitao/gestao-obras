@@ -6,7 +6,7 @@ import { Alerta, Botao, Campo, CampoSelecao, CampoTexto, classeBotao } from "@/c
 import { estadoInicial, type EstadoFormulario } from "@/lib/formulario";
 import { formatarEuro } from "@/lib/formatos";
 import { ListaArtigos, SeletorArtigo, type OpcaoArtigo } from "../../seletor-artigo";
-import { decimalParaInput, totalLinha } from "../../calculo";
+import { ARMAZEM, decimalParaInput, totalLinha } from "../../calculo";
 
 type Valores = Record<"artigo_id" | "obra_id" | "quantidade" | "custo_unitario" | "desconto_pct" | "preco_venda_unitario" | "notas", string>;
 
@@ -67,6 +67,7 @@ export function FormularioLinha({
                 setV((x) => ({
                   ...x,
                   artigo_id: a?.id ?? "",
+                  ...(a && x.custo_unitario === "" && { custo_unitario: decimalParaInput(a.precoCompra) }),
                   ...(a && x.preco_venda_unitario === "" && { preco_venda_unitario: decimalParaInput(a.precoVenda) }),
                 }))
               }
@@ -76,20 +77,24 @@ export function FormularioLinha({
         {bloqueada ? (
           <input type="hidden" name="obra_id" value={v.obra_id} />
         ) : (
-          <CampoSelecao rotulo="Obra" nome="obra_id" required vazio="— Escolha —" opcoes={obras} value={v.obra_id} onChange={set("obra_id")} erros={e("obra_id")} className="sm:col-span-2" />
+          <CampoSelecao rotulo="Destino" nome="obra_id" required vazio="— Escolha —" opcoes={obras} value={v.obra_id} onChange={set("obra_id")} erros={e("obra_id")} className="sm:col-span-2" ajuda="Uma obra ou o armazém (stock)." />
         )}
         <Campo rotulo="Quantidade" nome="quantidade" inputMode="decimal" required value={v.quantidade} onChange={set("quantidade")} erros={e("quantidade")} />
         <Campo rotulo="Custo unitário (€, sem IVA)" nome="custo_unitario" inputMode="decimal" required value={v.custo_unitario} onChange={set("custo_unitario")} erros={e("custo_unitario")} />
         <Campo rotulo="Desconto (%)" nome="desconto_pct" inputMode="decimal" placeholder="0" value={v.desconto_pct} onChange={set("desconto_pct")} erros={e("desconto_pct")} />
-        <Campo
-          rotulo="Preço de venda unitário (€, sem IVA)"
-          nome="preco_venda_unitario"
-          inputMode="decimal"
-          value={v.preco_venda_unitario}
-          onChange={set("preco_venda_unitario")}
-          erros={e("preco_venda_unitario")}
-          ajuda="Vazio = ainda não definido."
-        />
+        {v.obra_id === ARMAZEM ? (
+          <p className="self-end text-sm text-slate-600">No armazém não há preço de venda: define-se ao atribuir a uma obra.</p>
+        ) : (
+          <Campo
+            rotulo="Preço de venda unitário (€, sem IVA)"
+            nome="preco_venda_unitario"
+            inputMode="decimal"
+            value={v.preco_venda_unitario}
+            onChange={set("preco_venda_unitario")}
+            erros={e("preco_venda_unitario")}
+            ajuda="Vazio = ainda não definido."
+          />
+        )}
         <CampoTexto rotulo="Notas" nome="notas" maxLength={500} value={v.notas} onChange={set("notas")} erros={e("notas")} className="sm:col-span-2" />
       </div>
       <p className="text-sm text-slate-600">

@@ -30,6 +30,20 @@ const TEXTOS = {
 
 type Params = Record<string, string | string[] | undefined>;
 
+type LinhaEntidade = {
+  id: string;
+  codigo?: number;
+  nome: string;
+  nif: string | null;
+  telefone: string | null;
+  email: string | null;
+  morada: string | null;
+  codigo_postal: string | null;
+  localidade: string | null;
+  notas: string | null;
+  arquivado: boolean;
+};
+
 export async function ListaEntidades({ tabela, searchParams }: { tabela: TabelaEntidade; searchParams: Params }) {
   const { supabase } = await exigirSessao();
   const t = TEXTOS[tabela];
@@ -37,22 +51,28 @@ export async function ListaEntidades({ tabela, searchParams }: { tabela: TabelaE
   const arquivados = searchParams.arquivados === "1";
   const pagina = lerPagina(searchParams.pagina);
 
+  const fornecedores = tabela === "fornecedores";
+  // Só fornecedores têm código; a coluna é pedida só aí.
   let consulta = supabase
     .from(tabela)
-    .select("id, nome, nif, telefone, email, localidade, arquivado", { count: "exact" })
-    .order("nome")
+    .select(fornecedores ? "id, codigo, nome, nif, telefone, email, morada, codigo_postal, localidade, notas, arquivado" : "id, nome, nif, telefone, email, morada, codigo_postal, localidade, notas, arquivado", { count: "exact" })
+    .order(fornecedores ? "codigo" : "nome")
     .range((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA - 1);
   if (!arquivados) consulta = consulta.eq("arquivado", false);
-  if (q) consulta = consulta.or(`nome.ilike.%${q}%,nif.ilike.%${q}%,localidade.ilike.%${q}%`);
+  if (q) {
+    const porCodigo = fornecedores && /^[0-9]{1,6}$/.test(q) ? `,codigo.eq.${q}` : "";
+    consulta = consulta.or(`nome.ilike.%${q}%,nif.ilike.%${q}%,localidade.ilike.%${q}%${porCodigo}`);
+  }
 
-  const { data, count, error } = await consulta;
+  const { data: dados, count, error } = await consulta;
   if (error) throw new Error(`Erro ao carregar ${tabela}.`);
+  const data = dados as unknown as LinhaEntidade[];
 
   return (
     <>
       <CabecalhoPagina titulo={t.titulo} acoes={<LinkBotao href={`/${tabela}/novo`}>{t.novo}</LinkBotao>} />
       <MensagemOk ok={searchParams.ok} />
-      <BarraPesquisa q={q} placeholder="Nome, NIF ou localidade" arquivados={arquivados} />
+      <BarraPesquisa q={q} placeholder={fornecedores ? "Código, nome, NIF ou localidade" : "Nome, NIF ou localidade"} arquivados={arquivados} />
       {data.length === 0 ? (
         <Cartao>
           <Vazio>{q ? "Nenhum resultado para a pesquisa." : `Ainda não há ${t.titulo.toLowerCase()}.`}</Vazio>
@@ -61,26 +81,48 @@ export async function ListaEntidades({ tabela, searchParams }: { tabela: TabelaE
         <Tabela>
           <thead>
             <tr>
+              {fornecedores && <Th direita>Código</Th>}
               <Th>Nome</Th>
               <Th>NIF</Th>
               <Th>Telefone</Th>
               <Th>Email</Th>
+              <Th>Morada</Th>
+              <Th>Cód. postal</Th>
               <Th>Localidade</Th>
+              <Th>Notas</Th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {data.map((r) => (
               <tr key={r.id} className="hover:bg-blue-50/40">
+                {fornecedores && (
+                  <Td direita>
+                    <Link href={`/${tabela}/${r.id}`} className="font-medium text-blue-800 hover:underline">
+                      {r.codigo}
+                    </Link>
+                  </Td>
+                )}
                 <Td>
                   <Link href={`/${tabela}/${r.id}`} className="font-medium text-blue-800 hover:underline">
                     {r.nome}
                   </Link>{" "}
                   {r.arquivado && <Distintivo>Arquivado</Distintivo>}
                 </Td>
-                <Td>{r.nif ?? "—"}</Td>
-                <Td>{r.telefone ?? "—"}</Td>
+                <Td className="whitespace-nowrap">{r.nif ?? "—"}</Td>
+                <Td className="whitespace-nowrap">{r.telefone ?? "—"}</Td>
                 <Td>{r.email ?? "—"}</Td>
+                <Td>{r.morada ?? "—"}</Td>
+                <Td className="whitespace-nowrap">{r.codigo_postal ?? "—"}</Td>
                 <Td>{r.localidade ?? "—"}</Td>
+                <Td>
+                  {r.notas ? (
+                    <span className="line-clamp-1 max-w-48 text-slate-600" title={r.notas}>
+                      {r.notas}
+                    </span>
+                  ) : (
+                    "—"
+                  )}
+                </Td>
               </tr>
             ))}
           </tbody>
@@ -108,7 +150,7 @@ export function NovaEntidade({
     <>
       <CabecalhoPagina titulo={t.novo} />
       <Cartao>
-        <FormularioEntidade acao={guardar} valoresIniciais={{}} voltar={`/${tabela}`} />
+        <FormularioEntidade acao={guardar} valoresIniciais={{}} voltar={`/${tabela}`} codigo={tabela === "fornecedores" ? "novo" : undefined} />
       </Cartao>
     </>
   );
@@ -136,7 +178,7 @@ export async function EditarEntidade({
   return (
     <>
       <CabecalhoPagina
-        titulo={registo.nome}
+        titulo={"codigo" in registo ? `${registo.codigo} · ${registo.nome}` : registo.nome}
         descricao={
           <>
             Criado em {formatarData(registo.criado_em)} · atualizado em {formatarData(registo.atualizado_em)}
@@ -151,7 +193,12 @@ export async function EditarEntidade({
       />
       <div className="space-y-6">
         <Cartao titulo="Dados">
-          <FormularioEntidade acao={acoes.guardar.bind(null, id)} valoresIniciais={registo} voltar={`/${tabela}`} />
+          <FormularioEntidade
+            acao={acoes.guardar.bind(null, id)}
+            valoresIniciais={{ ...registo, codigo: "codigo" in registo ? String(registo.codigo) : null }}
+            voltar={`/${tabela}`}
+            codigo={tabela === "fornecedores" ? "editar" : undefined}
+          />
         </Cartao>
         <Cartao titulo="Gestão do registo">
           <AcoesRegisto

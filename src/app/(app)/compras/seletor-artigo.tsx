@@ -8,6 +8,7 @@ export type OpcaoArtigo = {
   descricao: string;
   unidade: string;
   precoVenda: number | null;
+  precoCompra: number | null;
   refs: { fornecedor_id: string; referencia: string }[];
 };
 

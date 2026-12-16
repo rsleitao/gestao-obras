@@ -51,11 +51,19 @@ export default async function Pagina({ params, searchParams }: PageProps<"/obras
     artigo: m.artigo_descricao ?? "",
     data: m.compra_data ?? "",
     unidade: m.artigo_unidade ?? "",
-    origem: m.origem_material_id ? `Sobra de ${m.origem_obra_codigo}` : (m.fornecedor_nome ?? "—"),
-    origemDetalhe: m.origem_material_id
-      ? `Sobra da obra ${m.origem_obra_codigo}`
-      : `${m.fornecedor_nome ?? "—"} · ${m.compra_documento ?? "sem nº de documento"} · ${formatarData(m.compra_data)}`,
-    origemHref: m.origem_material_id ? `/obras/${m.origem_obra_id}` : m.compra_id ? `/compras/${m.compra_id}` : null,
+    origem: m.origem_armazem ? "Armazém" : m.origem_material_id ? `Sobra de ${m.origem_obra_codigo}` : (m.fornecedor_nome ?? "—"),
+    origemDetalhe: m.origem_armazem
+      ? `Do armazém · comprado a ${m.fornecedor_nome ?? "—"} · ${m.compra_documento ?? "sem nº de documento"}`
+      : m.origem_material_id
+        ? `Sobra da obra ${m.origem_obra_codigo}`
+        : `${m.fornecedor_nome ?? "—"} · ${m.compra_documento ?? "sem nº de documento"} · ${formatarData(m.compra_data)}`,
+    origemHref: m.origem_armazem
+      ? `/armazem/${m.artigo_id}`
+      : m.origem_material_id
+        ? `/obras/${m.origem_obra_id}`
+        : m.compra_id
+          ? `/compras/${m.compra_id}`
+          : null,
     quantidade: n(m.quantidade),
     sobras: n(m.quantidade_sobras),
     usada: n(m.quantidade_usada),
@@ -75,7 +83,8 @@ export default async function Pagina({ params, searchParams }: PageProps<"/obras
     for (const f of data) nomesFornecedores.set(f.id, f.nome);
   }
   const sobrasSaida = sobrasR.data.filter((s) => s.origem_obra_id === id);
-  const sobrasEntrada = sobrasR.data.filter((s) => s.destino_obra_id === id);
+  // Entradas vindas de outras obras (as do armazém já aparecem no material).
+  const sobrasEntrada = sobrasR.data.filter((s) => s.destino_obra_id === id && !s.origem_armazem);
 
   return (
     <>
@@ -109,6 +118,11 @@ export default async function Pagina({ params, searchParams }: PageProps<"/obras
             <LinkBotao variante="secundario" href={`/obras/${id}/editar`}>
               Editar obra
             </LinkBotao>
+            {!r.arquivado && (
+              <LinkBotao variante="secundario" href={`/armazem?obra=${id}`}>
+                Material do armazém
+              </LinkBotao>
+            )}
             {!r.arquivado && <LinkBotao href={`/compras/nova?obra=${id}`}>Registar compra</LinkBotao>}
           </>
         }
@@ -152,6 +166,16 @@ export default async function Pagina({ params, searchParams }: PageProps<"/obras
           </a>
         </span>
         <span className="text-slate-600">
+          Lista de material:{" "}
+          <a href={`/relatorios/exportar?r=obra&id=${id}&variante=material&formato=pdf`} download className="font-medium text-blue-800 hover:underline">
+            PDF
+          </a>{" "}
+          ·{" "}
+          <a href={`/relatorios/exportar?r=obra&id=${id}&variante=material&formato=xlsx`} download className="font-medium text-blue-800 hover:underline">
+            Excel
+          </a>
+        </span>
+        <span className="text-slate-600">
           Discriminação para o cliente:{" "}
           <a href={`/relatorios/exportar?r=obra&id=${id}&variante=cliente&formato=pdf`} download className="font-medium text-blue-800 hover:underline">
             PDF
@@ -176,14 +200,19 @@ export default async function Pagina({ params, searchParams }: PageProps<"/obras
           titulo={`Material · custo ${formatarEuro(r.custo_materiais)} · venda ${formatarEuro(r.venda_materiais)}`}
           acoes={
             !r.arquivado && (
-              <Link href={`/compras/nova?obra=${id}`} className="text-sm font-medium text-blue-800 hover:underline">
-                + Registar compra
-              </Link>
+              <span className="flex gap-4">
+                <Link href={`/armazem?obra=${id}`} className="text-sm font-medium text-blue-800 hover:underline">
+                  + Do armazém
+                </Link>
+                <Link href={`/compras/nova?obra=${id}`} className="text-sm font-medium text-blue-800 hover:underline">
+                  + Registar compra
+                </Link>
+              </span>
             )
           }
         >
           {linhas.length === 0 ? (
-            <Vazio>Ainda não há material nesta obra. O material entra através das compras.</Vazio>
+            <Vazio>Ainda não há material nesta obra. O material entra através das compras ou do armazém.</Vazio>
           ) : (
             <TabelaMateriais obraId={id} linhas={linhas} acao={guardarPrecos.bind(null, id)} />
           )}
@@ -256,7 +285,7 @@ export default async function Pagina({ params, searchParams }: PageProps<"/obras
         <div id="sobras">
           <Cartao tom="ambar" titulo="Sobras (informação interna)">
             {sobrasSaida.length === 0 && sobrasEntrada.length === 0 ? (
-              <Vazio>Sem sobras registadas. Use “Sobra” numa linha de material para registar o que não foi usado.</Vazio>
+              <Vazio>Sem sobras registadas. Use “Sobra” numa linha de material para registar o que não foi usado (pode voltar ao armazém).</Vazio>
             ) : (
               <div className="space-y-4">
                 {sobrasSaida.length > 0 && (
@@ -283,7 +312,11 @@ export default async function Pagina({ params, searchParams }: PageProps<"/obras
                           </Td>
                           <Td direita>{formatarEuro(s.custo_total)}</Td>
                           <Td>
-                            {s.destino_obra_id ? (
+                            {s.para_armazem ? (
+                              <Link href={`/armazem/${s.artigo_id}`} className="text-blue-800 hover:underline">
+                                → Armazém
+                              </Link>
+                            ) : s.destino_obra_id ? (
                               <Link href={`/obras/${s.destino_obra_id}`} className="text-blue-800 hover:underline">
                                 → Obra {s.destino_obra_codigo}
                               </Link>

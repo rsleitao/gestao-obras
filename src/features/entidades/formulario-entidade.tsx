@@ -6,16 +6,19 @@ import { Alerta, Campo, CampoTexto, classeBotao } from "@/components/ui";
 import { BotaoSubmeter } from "@/components/botoes-formulario";
 import { estadoInicial, type EstadoFormulario } from "@/lib/formulario";
 
-type Valores = Partial<Record<"nome" | "nif" | "email" | "telefone" | "morada" | "codigo_postal" | "localidade" | "notas", string | null>>;
+type Valores = Partial<Record<"codigo" | "nome" | "nif" | "email" | "telefone" | "morada" | "codigo_postal" | "localidade" | "notas", string | null>>;
 
 export function FormularioEntidade({
   acao,
   valoresIniciais,
   voltar,
+  codigo,
 }: {
   acao: (anterior: EstadoFormulario, formData: FormData) => Promise<EstadoFormulario>;
   valoresIniciais: Valores;
   voltar: string;
+  /** Fornecedores: campo "Código fornecedor" (opcional ao criar). */
+  codigo?: "novo" | "editar";
 }) {
   const [estado, acaoForm] = useActionState(acao, estadoInicial);
   const v = (campo: keyof Valores) => estado.valores?.[campo] ?? valoresIniciais[campo] ?? "";
@@ -26,6 +29,23 @@ export function FormularioEntidade({
     <form action={acaoForm} key={JSON.stringify(estado.valores ?? {})} className="space-y-5" noValidate>
       {estado.mensagem && <Alerta>{estado.mensagem}</Alerta>}
       <div className="grid gap-4 sm:grid-cols-2">
+        {codigo && (
+          <Campo
+            rotulo="Código fornecedor"
+            nome="codigo"
+            inputMode="numeric"
+            maxLength={6}
+            required={codigo === "editar"}
+            defaultValue={v("codigo")}
+            erros={e("codigo")}
+            ajuda={
+              codigo === "novo"
+                ? "Número único. Deixe vazio para usar o número seguinte."
+                : "Número único. Mudá-lo não altera o código dos produtos já criados."
+            }
+            className="sm:col-span-2 sm:max-w-xs"
+          />
+        )}
         <Campo rotulo="Nome" nome="nome" required maxLength={200} defaultValue={v("nome")} erros={e("nome")} className="sm:col-span-2" />
         <Campo rotulo="NIF" nome="nif" maxLength={20} defaultValue={v("nif")} erros={e("nif")} ajuda="Estrangeiro: com prefixo do país (ex.: ESB12345678)." />
         <Campo rotulo="Telefone" nome="telefone" type="tel" maxLength={20} defaultValue={v("telefone")} erros={e("telefone")} />

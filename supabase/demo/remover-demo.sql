@@ -28,7 +28,8 @@ delete from public.artigos a
 delete from public.fornecedores f
  where f.notas like '[DEMO]%'
    and not exists (select 1 from public.compras c where c.fornecedor_id = f.id)
-   and not exists (select 1 from public.obra_custos c where c.fornecedor_id = f.id);
+   and not exists (select 1 from public.obra_custos c where c.fornecedor_id = f.id)
+   and not exists (select 1 from public.artigos a where a.fornecedor_id = f.id);
 delete from public.clientes c
  where c.notas like '[DEMO]%'
    and not exists (select 1 from public.obras o where o.cliente_id = c.id);
@@ -45,7 +46,7 @@ delete from public.familias f
    and not exists (select 1 from public.artigos a where a.familia_id = f.id)
    and not exists (select 1 from public.familias x where x.familia_pai_id = f.id);
 
--- 5. Repõe a numeração automática (códigos de obras e de artigos).
+-- 5. Repõe a numeração automática (códigos de obras, artigos e fornecedores).
 update private.contadores c
    set valor = coalesce((
      select max(split_part(o.codigo, '-', 2)::int) from public.obras o
@@ -56,5 +57,8 @@ update private.contadores c
      select max(split_part(a.codigo, '-', 2)::int) from public.artigos a
       where a.codigo ~ ('^' || split_part(c.chave, ':', 2) || '-[0-9]+$')), 0)
  where c.chave like 'artigo:%';
+update private.contadores c
+   set valor = coalesce((select max(f.codigo) from public.fornecedores f), 0)
+ where c.chave = 'fornecedor';
 
 commit;

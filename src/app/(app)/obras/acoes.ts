@@ -133,7 +133,7 @@ const esquemaSobra = z
   .object({
     quantidade: decimalObrigatorio(3, "A quantidade").refine((v) => v > 0, "Tem de ser maior que zero."),
     data: dataObrigatoria(),
-    destino: z.enum(["obra", "saida"], "Escolha o destino."),
+    destino: z.enum(["obra", "armazem", "saida"], "Escolha o destino."),
     destino_obra_id: uuidOpcional,
     valor_recuperado_unitario: decimalOpcional(4),
     motivo: textoOpcional(500),
@@ -154,27 +154,39 @@ export async function registarSobra(
   if (!r.success) return errosValidacao(r.error, valores);
 
   const paraObra = r.data.destino === "obra";
+  const paraArmazem = r.data.destino === "armazem";
+  // Só lotes desta obra (o armazém tem o seu próprio fluxo de saídas).
+  const { data: lote, error: erroLote } = await supabase.from("materiais").select("id").eq("id", materialId).eq("obra_id", obraId).maybeSingle();
+  if (erroLote) return { mensagem: mensagemErro(erroLote, "registar sobra"), valores };
+  if (!lote) return { mensagem: "Material não encontrado nesta obra.", valores };
+
   const { error } = await supabase.from("sobras").insert({
     material_origem_id: materialId,
     quantidade: r.data.quantidade,
     data: r.data.data,
     destino_obra_id: paraObra ? r.data.destino_obra_id : null,
-    valor_recuperado_unitario: paraObra ? null : r.data.valor_recuperado_unitario,
+    para_armazem: paraArmazem,
+    valor_recuperado_unitario: r.data.destino === "saida" ? r.data.valor_recuperado_unitario : null,
     motivo: r.data.motivo,
   });
   if (error) return { mensagem: mensagemErro(error, "registar sobra"), valores };
 
   revalidatePath("/obras", "layout");
-  redirect(`/obras/${obraId}?ok=sobra#sobras`);
+  revalidatePath("/armazem", "layout");
+  redirect(`/obras/${obraId}?ok=${paraArmazem ? "devolvido" : "sobra"}#sobras`);
 }
 
 export async function anularSobra(obraId: string, sobraId: string): Promise<EstadoFormulario> {
   const { supabase } = await exigirSessao();
   if (!idValido(obraId) || !idValido(sobraId)) return { mensagem: "Registo inválido." };
   const { error, count } = await supabase.from("sobras").delete({ count: "exact" }).eq("id", sobraId);
-  if (error) return { mensagem: mensagemErro(error, "anular sobra") };
+  if (error) {
+    if (error.code === "23503") return { mensagem: "Não é possível: esse material já foi usado no destino (obra ou armazém). Anule lá primeiro." };
+    return { mensagem: mensagemErro(error, "anular sobra") };
+  }
   if (count === 0) return { mensagem: "Sobra não encontrada." };
   revalidatePath("/obras", "layout");
+  revalidatePath("/armazem", "layout");
   redirect(`/obras/${obraId}?ok=sobra_anulada#sobras`);
 }
 

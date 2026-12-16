@@ -50,6 +50,10 @@ export function FormularioSobra({
             Passa para outra obra
           </label>
           <label className="flex items-center gap-2">
+            <input type="radio" name="destino" value="armazem" checked={destino === "armazem"} onChange={() => setDestino("armazem")} />
+            Volta ao armazém
+          </label>
+          <label className="flex items-center gap-2">
             <input type="radio" name="destino" value="saida" checked={destino === "saida"} onChange={() => setDestino("saida")} />
             Outra saída (uso interno, venda avulsa, perda…)
           </label>
@@ -69,6 +73,10 @@ export function FormularioSobra({
             erros={e("destino_obra_id")}
             ajuda="O material entra nessa obra ao mesmo custo; o preço de venda define-se lá."
           />
+        ) : destino === "armazem" ? (
+          <p className="text-sm text-slate-600 sm:col-span-2">
+            Entra no stock ao mesmo custo e deixa de contar no custo desta obra. Pode depois ser atribuído a outra obra.
+          </p>
         ) : (
           <Campo
             rotulo="Valor recuperado por unidade (€, opcional)"

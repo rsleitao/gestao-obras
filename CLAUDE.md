@@ -7,10 +7,17 @@ Stack: Next.js 16 (App Router, Server Actions) + Supabase (Postgres, Auth) + Ver
 Idioma da interface, código de domínio e mensagens: **português de Portugal**.
 
 ## Modelo (não mudar sem rever a migração e os testes)
-- Não há armazém/stock. Cada linha de compra é um lote (`materiais`) afeto a uma obra.
-- `artigos` tem código interno próprio; `artigo_referencias` guarda o código de cada fornecedor.
-- Sobras (`sobras`): passam para outra obra (cria lote de destino automaticamente, com o custo
-  efetivo de origem) ou são "outra saída" (interna). Só via tabela `sobras`, nunca direto em `materiais`.
+- Cada linha de compra é um lote (`materiais`) afeto a uma obra OU ao armazém (`obra_id` nulo).
+- Fornecedores têm `codigo` numérico único (0/vazio = número seguinte).
+- `artigos`: código do produto gerado na criação como `<codigo fornecedor>-<referencia_fornecedor>`
+  (ou `<PREFIXO família>-0001`) e depois fixo; único sem distinguir maiúsculas. O par
+  `fornecedor_id`/`referencia_fornecedor` é o fornecedor principal e é espelhado em
+  `artigo_referencias` (que guarda o código de cada fornecedor). `preco_compra` = custo da compra
+  mais recente (trigger), editável. `preco_venda_habitual` aparece na app como "Preço de tabela".
+- Movimentos entre lotes só via tabela `sobras` (nunca direto em `materiais`): de uma obra para
+  outra obra, para o armazém (`para_armazem`) ou "outra saída"; do armazém para uma obra ou outra
+  saída através de `saida_stock()` (FIFO, atómico). O lote de destino é criado automaticamente com
+  o custo efetivo de origem. Material em armazém não tem preço de venda.
 - Lucro calculado nas vistas `v_materiais` / `v_obras_resumo` (preços sem IVA).
 
 ## Segurança (obrigatório)

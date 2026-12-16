@@ -450,6 +450,123 @@ reset role;
 delete from auth.sessions where id in ('5e550000-0000-4000-8000-0000000000a1', '5e550000-0000-4000-8000-0000000000b1');
 
 -- =============================================================================
+-- Código do fornecedor, código do produto, preço de compra e armazém
+-- =============================================================================
+set role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","aal":"aal2","session_id":"5e550000-0000-4000-8000-000000000001"}', false); end $$;
+
+-- Fornecedores: número automático pela ordem (FR=1, A=2, B=3) ou indicado; único
+select pg_temp.igual((select codigo from public.fornecedores where id = '10000000-0000-0000-0000-00000000000b'), 3, 'código automático do fornecedor B');
+insert into public.fornecedores (id, nome, codigo) values ('10000000-0000-0000-0000-00000000000c', 'Fornecedor C', 50);
+select pg_temp.deve_falhar($q$insert into public.fornecedores (nome, codigo) values ('Repetido', 50)$q$, 'código de fornecedor duplicado');
+select pg_temp.deve_falhar($q$insert into public.fornecedores (nome, codigo) values ('Negativo', -1)$q$, 'código de fornecedor negativo');
+select pg_temp.deve_falhar($q$update public.fornecedores set codigo = 0 where id = '10000000-0000-0000-0000-00000000000c'$q$, 'código de fornecedor 0 ao editar');
+select pg_temp.deve_falhar($q$insert into public.fornecedores (nome, nif) values ('NIF repetido', '503504564')$q$, 'NIF de fornecedor duplicado');
+insert into public.fornecedores (id, nome) values ('10000000-0000-0000-0000-00000000000d', 'Fornecedor D');
+select pg_temp.igual((select codigo from public.fornecedores where id = '10000000-0000-0000-0000-00000000000d'), 4, 'número seguinte livre');
+
+-- Artigo com fornecedor principal: código <nº fornecedor>-<código do fornecedor>
+insert into public.artigos (id, descricao, fornecedor_id, referencia_fornecedor) values
+  ('40000000-0000-0000-0000-0000000000a1', 'Tomada Efapel 16A', '10000000-0000-0000-0000-00000000000c', 'efap16A');
+select pg_temp.igual((select (codigo = '50-efap16A')::int from public.artigos where id = '40000000-0000-0000-0000-0000000000a1'), 1, 'código do produto 50-efap16A');
+select pg_temp.igual((select count(*) from public.artigo_referencias where artigo_id = '40000000-0000-0000-0000-0000000000a1' and referencia = 'efap16A'),
+  1, 'código do fornecedor guardado nas referências');
+select pg_temp.deve_falhar($q$insert into public.artigos (codigo, descricao) values ('50-EFAP16A', 'Duplicado')$q$, 'código de produto repetido (maiúsculas)');
+select pg_temp.deve_falhar($q$insert into public.artigos (descricao, fornecedor_id, referencia_fornecedor) values ('Outro', '10000000-0000-0000-0000-00000000000c', 'efap16A')$q$,
+  'código do fornecedor já usado noutro artigo');
+select pg_temp.deve_falhar($q$insert into public.artigos (descricao, referencia_fornecedor) values ('Sem fornecedor', 'X1')$q$, 'código do fornecedor sem fornecedor');
+select pg_temp.deve_falhar($q$delete from public.artigo_referencias where artigo_id = '40000000-0000-0000-0000-0000000000a1'$q$, 'apagar a referência principal');
+-- Mudar o código do fornecedor: o código do produto mantém-se, a referência acompanha
+update public.artigos set referencia_fornecedor = 'efap16B' where id = '40000000-0000-0000-0000-0000000000a1';
+select pg_temp.igual((select (codigo = '50-efap16A')::int from public.artigos where id = '40000000-0000-0000-0000-0000000000a1'), 1, 'código do produto não muda');
+select pg_temp.igual((select count(*) from public.artigo_referencias where artigo_id = '40000000-0000-0000-0000-0000000000a1'),
+  1, 'referência principal substituída (sem duplicar)');
+-- Fornecedor sem código do fornecedor => código da família como antes
+insert into public.artigos (id, descricao, familia_id, fornecedor_id) values
+  ('40000000-0000-0000-0000-0000000000a2', 'Tomada dupla', '30000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-00000000000c');
+select pg_temp.igual((select (codigo ~ '^TOM-[0-9]{4}$')::int from public.artigos where id = '40000000-0000-0000-0000-0000000000a2'), 1, 'código automático pela família');
+delete from public.artigos where id = '40000000-0000-0000-0000-0000000000a2';
+
+-- Compras para o armazém (obra nula). Preço de compra = compra mais recente.
+insert into public.compras (id, fornecedor_id, data, documento) values
+  ('60000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-00000000000c', '2026-12-10', 'ARM-1'),
+  ('60000000-0000-0000-0000-0000000000a0', '10000000-0000-0000-0000-00000000000c', '2026-12-01', 'ARM-0');
+insert into public.materiais (id, obra_id, artigo_id, compra_id, quantidade, custo_unitario, preco_venda_unitario) values
+  ('70000000-0000-0000-0000-0000000000a1', null, '40000000-0000-0000-0000-0000000000a1', '60000000-0000-0000-0000-0000000000a1', 10, 2, 5);
+select pg_temp.igual((select count(*) from public.materiais where id = '70000000-0000-0000-0000-0000000000a1' and preco_venda_unitario is null),
+  1, 'material em armazém fica sem preço de venda');
+select public.registar_compra('10000000-0000-0000-0000-00000000000c', '2026-12-12', 'ARM-2', null,
+  '[{"obra_id":null,"artigo_id":"40000000-0000-0000-0000-0000000000a1","quantidade":5,"custo_unitario":3,"desconto_pct":10}]'::jsonb);
+select pg_temp.igual((select preco_compra from public.artigos where id = '40000000-0000-0000-0000-0000000000a1'), 2.7000, 'preço de compra = última compra (3 × 0,9)');
+insert into public.materiais (obra_id, artigo_id, compra_id, quantidade, custo_unitario) values
+  (null, '40000000-0000-0000-0000-0000000000a1', '60000000-0000-0000-0000-0000000000a0', 1, 9);
+select pg_temp.igual((select preco_compra from public.artigos where id = '40000000-0000-0000-0000-0000000000a1'), 2.7000, 'compra antiga lançada depois não muda o preço de compra');
+select pg_temp.igual((select quantidade from public.v_stock where artigo_id = '40000000-0000-0000-0000-0000000000a1'), 16, 'stock: 1 + 10 + 5');
+select pg_temp.igual((select valor from public.v_stock where artigo_id = '40000000-0000-0000-0000-0000000000a1'), 42.50, 'valor do stock: 9 + 20 + 13,50');
+create temp table t_lucro_antes as select lucro, custo_materiais from public.v_obras_resumo where id = '50000000-0000-0000-0000-000000000001';
+grant select on t_lucro_antes to authenticated;
+
+-- Atribuir 12 un. à Casa Silva por ordem de entrada: 1 × 9 + 10 × 2 + 1 × 2,70
+select pg_temp.igual(public.saida_stock('40000000-0000-0000-0000-0000000000a1', '50000000-0000-0000-0000-000000000001', 12, '2026-12-13', 4, null),
+  3, 'saída para obra usa 3 lotes (FIFO)');
+select pg_temp.igual((select sum(custo_total) from public.v_materiais where obra_id = '50000000-0000-0000-0000-000000000001' and artigo_id = '40000000-0000-0000-0000-0000000000a1'),
+  31.70, 'custo na obra ao custo de cada lote');
+select pg_temp.igual((select sum(venda_total) from public.v_materiais where obra_id = '50000000-0000-0000-0000-000000000001' and artigo_id = '40000000-0000-0000-0000-0000000000a1'),
+  48.00, 'venda na obra (12 × 4)');
+select pg_temp.igual((select lucro from public.v_obras_resumo where id = '50000000-0000-0000-0000-000000000001') - (select lucro from t_lucro_antes),
+  16.30, 'lucro da obra sobe 48 − 31,70');
+select pg_temp.igual((select valor from public.v_stock where artigo_id = '40000000-0000-0000-0000-0000000000a1'), 10.80, 'stock restante: 4 × 2,70');
+select pg_temp.deve_falhar($q$select public.saida_stock('40000000-0000-0000-0000-0000000000a1', '50000000-0000-0000-0000-000000000001', 5, null, null, null)$q$, 'stock insuficiente');
+select pg_temp.igual((select quantidade from public.v_stock where artigo_id = '40000000-0000-0000-0000-0000000000a1'), 4, 'saída falhada não mexe no stock');
+select pg_temp.deve_falhar($q$select public.saida_stock('40000000-0000-0000-0000-0000000000a1', null, 1, null, 3, null)$q$, 'outra saída com preço de venda');
+select pg_temp.deve_falhar($q$select public.saida_stock('40000000-0000-0000-0000-0000000000a1', null, 0.0001, null, null, null)$q$, 'quantidade com mais de 3 casas');
+
+-- Outra saída do armazém (quebra): não entra em nenhuma obra
+select public.saida_stock('40000000-0000-0000-0000-0000000000a1', null, 1, null, null, 'Partida');
+select pg_temp.igual((select quantidade from public.v_stock where artigo_id = '40000000-0000-0000-0000-0000000000a1'), 3, 'stock depois da quebra');
+
+-- Devolver 2 un. da obra ao armazém (ao custo de 2): sai do custo da obra, não é "outra saída"
+insert into public.sobras (material_origem_id, quantidade, para_armazem)
+select id, 2, true from public.materiais
+where obra_id = '50000000-0000-0000-0000-000000000001' and artigo_id = '40000000-0000-0000-0000-0000000000a1' and custo_unitario = 2;
+select pg_temp.igual((select valor from public.v_stock where artigo_id = '40000000-0000-0000-0000-0000000000a1'), 12.10, 'stock: 3 × 2,70 + 2 × 2');
+select pg_temp.igual((select custo_materiais from public.v_obras_resumo where id = '50000000-0000-0000-0000-000000000001') - (select custo_materiais from t_lucro_antes),
+  27.70, 'custo da obra desce o valor devolvido');
+select pg_temp.igual((select custo_outras_saidas from public.v_obras_resumo where id = '50000000-0000-0000-0000-000000000001'), 0, 'devolução não é outra saída');
+select pg_temp.deve_falhar(
+  $q$insert into public.sobras (material_origem_id, quantidade, para_armazem) select id, 1, true from public.materiais where obra_id is null and compra_id is not null and custo_unitario = 3$q$,
+  'devolver ao armazém material que já está no armazém');
+select pg_temp.deve_falhar(
+  $q$insert into public.sobras (material_origem_id, quantidade, para_armazem, destino_obra_id) select id, 1, true, '50000000-0000-0000-0000-000000000002' from public.materiais where obra_id = '50000000-0000-0000-0000-000000000001' and artigo_id = '40000000-0000-0000-0000-0000000000a1' and custo_unitario = 2$q$,
+  'armazém e obra ao mesmo tempo');
+select pg_temp.deve_falhar(
+  $q$update public.materiais set obra_id = '50000000-0000-0000-0000-000000000002' where obra_id is null and origem_material_id is not null$q$,
+  'mover diretamente para uma obra um lote devolvido ao armazém');
+select pg_temp.deve_falhar(
+  $q$update public.materiais set obra_id = '50000000-0000-0000-0000-000000000002' where id = '70000000-0000-0000-0000-0000000000a1'$q$,
+  'mudar para obra um lote de armazém com saídas');
+
+-- Anular a atribuição de 1 un. (lote de 2,70): volta ao stock
+delete from public.sobras s
+using public.materiais m
+where m.id = s.material_origem_id and m.obra_id is null and m.compra_id is not null
+  and m.custo_unitario = 3 and s.destino_obra_id = '50000000-0000-0000-0000-000000000001';
+select pg_temp.igual((select quantidade from public.v_stock where artigo_id = '40000000-0000-0000-0000-0000000000a1'), 6, 'anular a atribuição devolve ao stock');
+select pg_temp.igual((select count(*) from public.v_sobras where origem_armazem), 3, 'v_sobras mostra as saídas do armazém');
+reset role;
+
+-- Intruso e anónimo: nada
+set role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000002","aal":"aal2","session_id":"5e550000-0000-4000-8000-000000000002"}', false); end $$;
+select pg_temp.igual((select count(*) from public.v_stock), 0, 'intruso não vê o stock');
+select pg_temp.deve_falhar($q$select public.saida_stock('40000000-0000-0000-0000-0000000000a1', null, 1, null, null, null)$q$, 'intruso tira stock');
+reset role;
+set role anon;
+select pg_temp.deve_falhar($q$select * from public.v_stock$q$, 'anon lê stock');
+select pg_temp.deve_falhar($q$select public.saida_stock(null, null, 1, null, null, null)$q$, 'anon tira stock');
+reset role;
+
+-- =============================================================================
 -- Utilizador de backup: lê tudo (incluindo a conta com 2FA), não altera nada
 -- =============================================================================
 select pg_temp.igual(

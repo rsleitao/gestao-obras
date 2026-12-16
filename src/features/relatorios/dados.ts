@@ -41,6 +41,45 @@ export async function relatorioObra(supabase: Cliente, f: FiltrosObra): Promise<
   const morada = [obraR.data.morada, obraR.data.localidade].filter(Boolean).join(", ");
   const truncado = materiaisR.truncado || custosR.truncado || sobrasR.truncado;
 
+  if (f.variante === "material") {
+    // Lista de material: tudo o que ficou na obra, somado por artigo, sem preços.
+    const grupos = new Map<string, Linha & { quantidade: number }>();
+    for (const m of materiaisR.linhas) {
+      const usada = m.quantidade_usada ?? 0;
+      if (usada <= 0) continue;
+      const chave = m.artigo_id ?? "";
+      const g = grupos.get(chave) ?? { codigo: m.artigo_codigo, descricao: m.artigo_descricao, unidade: m.artigo_unidade, quantidade: 0 };
+      g.quantidade = Math.round((g.quantidade + usada) * 1000) / 1000;
+      grupos.set(chave, g);
+    }
+    const material = [...grupos.values()].sort((a, b) => String(a.descricao).localeCompare(String(b.descricao), "pt"));
+    return {
+      titulo: "Lista de material",
+      subtitulo: `Obra ${r.codigo} · ${r.nome}`,
+      filtros: [
+        { rotulo: "Cliente", valor: r.cliente_nome ?? "" },
+        ...(morada ? [{ rotulo: "Local", valor: morada }] : []),
+        ...(r.data_inicio ? [{ rotulo: "Período", valor: periodo(r.data_inicio, r.data_fim ?? "") }] : []),
+      ],
+      resumo: [{ rotulo: "Artigos diferentes", valor: material.length, tipo: "numero" }],
+      seccoes: [
+        {
+          titulo: "Material aplicado",
+          colunas: [
+            col("codigo", "Código", "texto", 16),
+            col("descricao", "Descrição", "texto", 56),
+            col("quantidade", "Quantidade", "numero", 12),
+            col("unidade", "Un.", "texto", 8),
+          ],
+          linhas: material,
+          vazio: "Sem material.",
+        },
+      ],
+      notas: ["Quantidades efetivamente aplicadas na obra (já descontadas as sobras).", ...notaTruncado(truncado)],
+      ficheiro: nomeFicheiro("Lista-material", r.codigo),
+    };
+  }
+
   if (f.variante === "cliente") {
     // Agrupa lotes do mesmo artigo vendidos ao mesmo preço.
     const grupos = new Map<string, Linha & { quantidade: number }>();
@@ -124,7 +163,11 @@ export async function relatorioObra(supabase: Cliente, f: FiltrosObra): Promise<
   const material = materiaisR.linhas.map((m) => ({
     codigo: m.artigo_codigo,
     descricao: m.artigo_descricao,
-    origem: m.origem_material_id ? `Sobra da obra ${m.origem_obra_codigo}` : [m.fornecedor_nome, m.compra_documento].filter(Boolean).join(" · "),
+    origem: m.origem_armazem
+      ? ["Armazém", m.fornecedor_nome].filter(Boolean).join(" · ")
+      : m.origem_material_id
+        ? `Sobra da obra ${m.origem_obra_codigo}`
+        : [m.fornecedor_nome, m.compra_documento].filter(Boolean).join(" · "),
     data: m.compra_data,
     quantidade: m.quantidade,
     sobras: m.quantidade_sobras,
@@ -158,7 +201,7 @@ export async function relatorioObra(supabase: Cliente, f: FiltrosObra): Promise<
     quantidade: s.quantidade,
     unidade: s.artigo_unidade,
     custo: s.custo_total,
-    destino: s.destino_obra_id ? `Obra ${s.destino_obra_codigo}` : "Outra saída",
+    destino: s.para_armazem ? "Armazém" : s.destino_obra_id ? `Obra ${s.destino_obra_codigo}` : "Outra saída",
     recuperado: s.valor_recuperado_total,
     motivo: s.motivo,
   }));
@@ -245,7 +288,7 @@ export async function relatorioObra(supabase: Cliente, f: FiltrosObra): Promise<
     ],
     notas: [
       NOTA_IVA,
-      "O lucro conta só a quantidade usada na obra. As sobras para outras obras passam para essas obras ao mesmo custo; as outras saídas não entram no lucro.",
+      "O lucro conta só a quantidade usada na obra. As sobras para outras obras ou para o armazém passam ao mesmo custo; as outras saídas não entram no lucro.",
       ...(semPreco > 0 ? [`Há ${semPreco} linha(s) sem preço de venda: o lucro está incompleto.`] : []),
       ...notaTruncado(truncado),
     ],
@@ -373,7 +416,7 @@ export async function relatorioCompras(supabase: Cliente, f: FiltrosCompras): Pr
     documento: l.compra_documento,
     codigo: l.artigo_codigo,
     artigo: l.artigo_descricao,
-    obra: obras.get(l.obra_id ?? "") ?? "",
+    obra: l.obra_id ? (obras.get(l.obra_id) ?? "") : "Armazém",
     quantidade: l.quantidade,
     unidade: l.artigo_unidade,
     custo_un: l.custo_unitario,
@@ -504,7 +547,7 @@ export async function relatorioPrecos(supabase: Cliente, f: FiltrosPrecos): Prom
     fornecedor: l.fornecedor_nome,
     referencia: refs.get(l.fornecedor_id ?? "") ?? null,
     documento: l.compra_documento,
-    obra: obras.get(l.obra_id ?? "") ?? "",
+    obra: l.obra_id ? (obras.get(l.obra_id) ?? "") : "Armazém",
     quantidade: l.quantidade,
     custo_un: l.custo_unitario,
     desconto: (l.desconto_pct ?? 0) > 0 ? l.desconto_pct : null,
@@ -542,7 +585,7 @@ export async function relatorioPrecos(supabase: Cliente, f: FiltrosPrecos): Prom
       { rotulo: "Custo mínimo", valor: custos.length ? Math.min(...custos) : null, tipo: "preco" },
       { rotulo: "Custo máximo", valor: custos.length ? Math.max(...custos) : null, tipo: "preco" },
       { rotulo: "Custo médio (ponderado)", valor: media(dados), tipo: "preco", destaque: true },
-      { rotulo: "Preço de venda habitual", valor: a.preco_venda_habitual, tipo: "preco" },
+      { rotulo: "Preço de tabela", valor: a.preco_venda_habitual, tipo: "preco" },
     ],
     seccoes: [
       {

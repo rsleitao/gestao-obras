@@ -68,7 +68,8 @@ for (const [name, rel] of Object.entries(byRel).filter(([, r]) => r.kind === "v"
 lines.push("    };");
 lines.push("    Functions: {");
 for (const f of meta.functions ?? []) {
-  const arg = (a) => `${a.name}: ${tsType({ udt_name: a.type })}`;
+  // Em SQL qualquer argumento pode ser nulo (as funções validam-no).
+  const arg = (a) => `${a.name}: ${tsType({ udt_name: a.type })} | null`;
   lines.push(`      ${f.name}: {`);
   lines.push(`        Args: ${f.args.length ? `{ ${f.args.map(arg).join("; ")} }` : "Record<string, never>"};`);
   // Funções "returns table (...)": cada linha é um objeto com essas colunas.

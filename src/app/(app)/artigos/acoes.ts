@@ -17,23 +17,42 @@ import {
   uuidOpcional,
 } from "@/lib/validacao";
 
-const CAMPOS = ["codigo", "descricao", "familia_id", "unidade", "iva_taxa", "preco_venda_habitual", "notas"] as const;
+const CAMPOS = [
+  "codigo",
+  "descricao",
+  "fornecedor_id",
+  "referencia_fornecedor",
+  "familia_id",
+  "unidade",
+  "iva_taxa",
+  "preco_venda_habitual",
+  "preco_compra",
+  "notas",
+] as const;
 
-const esquema = z.object({
-  codigo: z
-    .string()
-    .trim()
-    .toUpperCase()
-    .refine((v) => v === "" || /^[A-Z0-9][A-Z0-9._-]{1,29}$/.test(v), "Letras, números, - . _ (2 a 30 caracteres)."),
-  descricao: textoObrigatorio(300, "A descrição"),
-  familia_id: uuidOpcional,
-  unidade: z.enum(Object.keys(UNIDADES_ARTIGO) as [keyof typeof UNIDADES_ARTIGO], "Unidade inválida."),
-  iva_taxa: z.coerce
-    .number()
-    .refine((v) => (TAXAS_IVA as readonly number[]).includes(v), "Taxa de IVA inválida."),
-  preco_venda_habitual: decimalOpcional(4),
-  notas: textoOpcional(2000),
-});
+const esquema = z
+  .object({
+    codigo: z
+      .string()
+      .trim()
+      .max(70, "Máximo de 70 caracteres.")
+      .refine((v) => v === "" || (v.length >= 2 && !/[\u0000-\u001f\u007f]/.test(v)), "Mínimo de 2 caracteres."),
+    descricao: textoObrigatorio(300, "A descrição"),
+    fornecedor_id: uuidOpcional,
+    referencia_fornecedor: textoOpcional(60),
+    familia_id: uuidOpcional,
+    unidade: z.enum(Object.keys(UNIDADES_ARTIGO) as [keyof typeof UNIDADES_ARTIGO], "Unidade inválida."),
+    iva_taxa: z.coerce
+      .number()
+      .refine((v) => (TAXAS_IVA as readonly number[]).includes(v), "Taxa de IVA inválida."),
+    preco_venda_habitual: decimalOpcional(4),
+    preco_compra: decimalOpcional(4),
+    notas: textoOpcional(2000),
+  })
+  .refine((a) => !a.referencia_fornecedor || a.fornecedor_id, {
+    path: ["fornecedor_id"],
+    message: "Escolha o fornecedor deste código.",
+  });
 
 async function guardar(id: string | null, formData: FormData): Promise<EstadoFormulario> {
   const { supabase } = await exigirSessao();
@@ -56,8 +75,13 @@ async function guardar(id: string | null, formData: FormData): Promise<EstadoFor
     redirect(`/artigos/${id}?ok=guardado`);
   }
 
-  // Código vazio => gerado pela base de dados a partir da família.
-  const { data, error } = await supabase.from("artigos").insert(r.data).select("id").single();
+  // Ao criar, o código é sempre gerado pela base de dados:
+  // <nº do fornecedor>-<código do fornecedor> ou, sem este, a partir da família.
+  const { data, error } = await supabase
+    .from("artigos")
+    .insert({ ...r.data, codigo: "" })
+    .select("id")
+    .single();
   if (error) return { mensagem: mensagemErro(error, "criar artigo"), valores };
   revalidatePath("/artigos");
   redirect(`/artigos/${data.id}?ok=guardado`);

@@ -10,6 +10,7 @@ const GRUPOS: { titulo?: string; ligacoes: { href: string; texto: string; icone:
       { href: "/", texto: "Início", icone: "inicio" },
       { href: "/obras", texto: "Obras", icone: "obras" },
       { href: "/compras", texto: "Compras", icone: "compras" },
+      { href: "/armazem", texto: "Armazém", icone: "armazem" },
       { href: "/relatorios", texto: "Relatórios", icone: "relatorios" },
     ],
   },
