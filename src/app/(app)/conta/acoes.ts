@@ -5,14 +5,9 @@ import { z } from "zod";
 import { exigirSessao } from "@/lib/auth";
 import { errosValidacao, type EstadoFormulario } from "@/lib/formulario";
 import { lerCampos } from "@/lib/validacao";
+import { novaPalavraPasse } from "@/features/conta/palavra-passe";
 import { confirmarPalavraPasse, registarEvento, vezesExposta } from "@/features/conta/seguranca";
 
-/** Máximo de 72 bytes: o limite do algoritmo (bcrypt) usado pelo Supabase. */
-const novaPalavraPasse = z
-  .string()
-  .min(12, "Use pelo menos 12 caracteres.")
-  .refine((v) => Buffer.byteLength(v, "utf8") <= 72, "Máximo de 72 caracteres.")
-  .refine((v) => new Set(v).size >= 5, "Use mais variedade de caracteres.");
 
 const MENSAGEM_LIMITE = "Demasiadas tentativas. Aguarde alguns minutos e tente de novo.";
 

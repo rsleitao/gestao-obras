@@ -730,6 +730,18 @@ export type Database = {
         Args: { p_obra_id: string | null; p_precos: Json | null };
         Returns: number;
       };
+      cancelar_convite: {
+        Args: { p_id: string | null };
+        Returns: boolean;
+      };
+      convites_em_aberto: {
+        Args: Record<string, never>;
+        Returns: { id: string | null; email: string | null; nome: string | null; criado_em: string | null; expira_em: string | null; expirado: boolean | null }[];
+      };
+      criar_convite: {
+        Args: { p_email: string | null; p_nome: string | null };
+        Returns: string;
+      };
       importar_artigos: {
         Args: { p_linhas: Json | null };
         Returns: Json;
@@ -746,6 +758,14 @@ export type Database = {
         Args: { p_fornecedor_id: string | null; p_data: string | null; p_documento: string | null; p_notas: string | null; p_linhas: Json | null };
         Returns: string;
       };
+      repor_acesso: {
+        Args: { p_user: string | null };
+        Returns: boolean;
+      };
+      retirar_acesso: {
+        Args: { p_user: string | null };
+        Returns: boolean;
+      };
       saida_stock: {
         Args: { p_artigo_id: string | null; p_destino_obra_id: string | null; p_quantidade: number | null; p_data: string | null; p_preco_venda: number | null; p_motivo: string | null };
         Returns: number;
@@ -757,6 +777,14 @@ export type Database = {
       terminar_sessao: {
         Args: { p_sessao: string | null };
         Returns: boolean;
+      };
+      utilizadores: {
+        Args: Record<string, never>;
+        Returns: { user_id: string | null; nome: string | null; email: string | null; com_acesso: boolean | null; criado_em: string | null; ultimo_acesso: string | null; eu: boolean | null }[];
+      };
+      ver_convite: {
+        Args: { p_token: string | null };
+        Returns: { email: string | null; nome: string | null; expira_em: string | null }[];
       };
     };
     Enums: {

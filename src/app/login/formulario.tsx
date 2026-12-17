@@ -1,5 +1,6 @@
 "use client";
 
+import { CampoPalavraPasse } from "@/components/campo-palavra-passe";
 import { useActionState } from "react";
 import { Alerta, Campo } from "@/components/ui";
 import { BotaoSubmeter } from "@/components/botoes-formulario";
@@ -12,7 +13,7 @@ export function FormularioLogin() {
     <form action={acao} className="space-y-4" noValidate>
       {estado.mensagem && <Alerta>{estado.mensagem}</Alerta>}
       <Campo rotulo="Email" nome="email" type="email" autoComplete="username" required defaultValue={estado.valores?.email} />
-      <Campo rotulo="Palavra-passe" nome="password" type="password" autoComplete="current-password" required />
+      <CampoPalavraPasse rotulo="Palavra-passe" nome="password" autoComplete="current-password" required />
       <BotaoSubmeter className="w-full" textoPendente="A entrar…">
         Entrar
       </BotaoSubmeter>

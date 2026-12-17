@@ -77,6 +77,13 @@ export async function proxy(request: NextRequest) {
     return r;
   };
 
+  // Página pública de aceitar convite: a própria página trata quem tem sessão.
+  if (caminho.startsWith("/convite/")) {
+    resposta.headers.set("Content-Security-Policy", csp);
+    resposta.headers.set("Cache-Control", "private, no-store");
+    return resposta;
+  }
+
   if (!claims) {
     if (caminho !== ROTA_LOGIN) return redirecionar(ROTA_LOGIN);
   } else if (claims.aal !== "aal2") {

@@ -18,6 +18,9 @@ const MENSAGENS: Record<string, string> = {
   autenticador_removido: "Autenticador removido.",
   sessao_terminada: "Sessão terminada. Esse dispositivo já não tem acesso.",
   sessoes_terminadas: "Todas as outras sessões foram terminadas.",
+  convite_cancelado: "Convite cancelado. O link deixou de funcionar.",
+  acesso_retirado: "Acesso retirado. As sessões dessa pessoa foram terminadas.",
+  acesso_reposto: "Acesso reposto.",
   preco_mantido: "Preço confirmado. Volta a ser lembrado no fim do próximo intervalo.",
 };
 

@@ -691,4 +691,84 @@ select pg_temp.deve_falhar($q$delete from private.utilizadores_autorizados$q$, '
 select pg_temp.deve_falhar($q$update auth.users set email = 'x'$q$, 'backup_leitura altera contas');
 select pg_temp.deve_falhar($q$select public.registar_compra(null, null, null, null, '[]'::jsonb)$q$, 'backup_leitura regista compra');
 reset role;
+-- =============================================================================
+-- Convites e gestão de utilizadores
+-- =============================================================================
+grant insert, select, update on auth.users to supabase_auth_admin;
+grant execute on function pg_temp.deve_falhar(text, text), pg_temp.igual(numeric, numeric, text) to supabase_auth_admin;
+set role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","aal":"aal2","session_id":"5e550000-0000-4000-8000-000000000001"}', false); end $$;
+select public.criar_convite('  Nova@Pessoa.Example ', 'Nova Pessoa') as token_convite \gset
+select pg_temp.igual(length(:'token_convite'), 64, 'token com 64 caracteres');
+select pg_temp.igual((select count(*) from public.convites_em_aberto() where email = 'nova@pessoa.example'), 1, 'convite em aberto');
+select pg_temp.deve_falhar($q$select public.criar_convite('autorizado@teste.local', 'X')$q$, 'convite para email com conta');
+select pg_temp.deve_falhar($q$select public.criar_convite('nao-e-email', 'X')$q$, 'convite com email inválido');
+select pg_temp.deve_falhar($q$select public.criar_convite('a@b.example', '  ')$q$, 'convite sem nome');
+-- Um novo convite para o mesmo email substitui o anterior
+select public.criar_convite('outra@pessoa.example', 'Outra') as token_antigo \gset
+select public.criar_convite('outra@pessoa.example', 'Outra') as token_novo \gset
+select pg_temp.igual((select count(*) from public.convites_em_aberto() where email = 'outra@pessoa.example'), 1, 'só um convite em aberto por email');
+select pg_temp.igual((select count(*) from public.ver_convite(:'token_antigo')), 0, 'convite substituído deixa de valer');
+select pg_temp.igual((select count(*) from public.utilizadores()), 2, 'lista de contas');
+reset role;
+
+set role anon;
+select pg_temp.igual((select count(*) from public.ver_convite(:'token_convite')), 1, 'anónimo vê convite válido');
+select pg_temp.igual((select count(*) from public.ver_convite(repeat('a', 64))), 0, 'token errado não mostra nada');
+select pg_temp.igual((select count(*) from public.ver_convite('x')), 0, 'token malformado não mostra nada');
+select pg_temp.deve_falhar($q$select public.criar_convite('a@b.example', 'A')$q$, 'anon cria convite');
+select pg_temp.deve_falhar($q$select * from public.utilizadores()$q$, 'anon lista contas');
+reset role;
+set role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000002","aal":"aal2","session_id":"5e550000-0000-4000-8000-000000000002"}', false); end $$;
+select pg_temp.deve_falhar($q$select public.criar_convite('a@b.example', 'A')$q$, 'intruso cria convite');
+select pg_temp.deve_falhar($q$select * from public.utilizadores()$q$, 'intruso lista contas');
+select pg_temp.deve_falhar($q$select public.repor_acesso('00000000-0000-0000-0000-000000000002')$q$, 'intruso autoriza-se a si próprio');
+reset role;
+
+-- Registo pelo serviço de autenticação: só com convite válido para esse email
+set role supabase_auth_admin;
+select pg_temp.deve_falhar($q$insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000009', 'sem@convite.example')$q$, 'registo sem convite');
+select pg_temp.deve_falhar(format($q$insert into auth.users (id, email, raw_user_meta_data) values ('00000000-0000-0000-0000-000000000009', 'outro@email.example', jsonb_build_object('convite', %L))$q$, :'token_convite'), 'convite usado com outro email');
+insert into auth.users (id, email, raw_user_meta_data)
+values ('00000000-0000-0000-0000-000000000003', 'nova@pessoa.example', jsonb_build_object('convite', :'token_convite', 'outro', 1));
+select pg_temp.deve_falhar(format($q$insert into auth.users (id, email, raw_user_meta_data) values ('00000000-0000-0000-0000-000000000009', 'nova@pessoa.example', jsonb_build_object('convite', %L))$q$, :'token_convite'), 'convite reutilizado');
+reset role;
+select pg_temp.igual((select count(*) from private.utilizadores_autorizados where user_id = '00000000-0000-0000-0000-000000000003' and nome = 'Nova Pessoa'), 1, 'conta do convite fica autorizada');
+select pg_temp.igual((select count(*) from auth.users where id = '00000000-0000-0000-0000-000000000003'
+  and not raw_user_meta_data ? 'convite' and raw_user_meta_data ->> 'nome' = 'Nova Pessoa'), 1, 'token retirado dos metadados da conta');
+select pg_temp.igual((select count(*) from private.convites where usado_em is not null and user_id = '00000000-0000-0000-0000-000000000003'), 1, 'convite marcado como usado');
+-- O serviço de autenticação volta a escrever os metadados com o token: é retirado
+set role supabase_auth_admin;
+update auth.users set raw_user_meta_data = raw_user_meta_data || jsonb_build_object('convite', 'x') where id = '00000000-0000-0000-0000-000000000003';
+reset role;
+insert into auth.identities (id, user_id, identity_data) values ('1d000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000003', '{"convite":"x","email":"nova@pessoa.example"}');
+select pg_temp.igual((select count(*) from auth.users where id = '00000000-0000-0000-0000-000000000003' and raw_user_meta_data ? 'convite'), 0, 'token nunca fica na conta');
+select pg_temp.igual((select count(*) from auth.identities where identity_data ? 'convite'), 0, 'token nunca fica na identidade');
+-- Convite expirado
+update private.convites set expira_em = now() - interval '1 minute' where email = 'outra@pessoa.example' and cancelado_em is null;
+set role supabase_auth_admin;
+select pg_temp.deve_falhar(format($q$insert into auth.users (id, email, raw_user_meta_data) values ('00000000-0000-0000-0000-000000000009', 'outra@pessoa.example', jsonb_build_object('convite', %L))$q$, :'token_novo'), 'convite expirado');
+reset role;
+
+-- Retirar e repor acesso
+insert into auth.sessions (id, user_id, aal) values ('5e550000-0000-4000-8000-000000000003', '00000000-0000-0000-0000-000000000003', 'aal2');
+set role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","aal":"aal2","session_id":"5e550000-0000-4000-8000-000000000001"}', false); end $$;
+select pg_temp.igual((select count(*) from public.convites_em_aberto() where expirado), 1, 'convite expirado assinalado');
+select pg_temp.igual((select public.cancelar_convite(id)::int from public.convites_em_aberto() where email = 'outra@pessoa.example'), 1, 'cancelar convite');
+select pg_temp.igual((select count(*) from public.convites_em_aberto()), 0, 'sem convites em aberto');
+select pg_temp.deve_falhar($q$select public.retirar_acesso('00000000-0000-0000-0000-000000000001')$q$, 'retirar o próprio acesso');
+select pg_temp.igual(public.retirar_acesso('00000000-0000-0000-0000-000000000003')::int, 1, 'retirar acesso');
+select pg_temp.igual((select count(*) from public.utilizadores() where not com_acesso), 2, 'contas sem acesso listadas');
+reset role;
+select pg_temp.igual((select count(*) from auth.sessions where user_id = '00000000-0000-0000-0000-000000000003'), 0, 'retirar acesso termina as sessões');
+set role authenticated;
+select pg_temp.igual(public.repor_acesso('00000000-0000-0000-0000-000000000003')::int, 1, 'repor acesso');
+select pg_temp.igual((select count(*) from public.utilizadores() where com_acesso), 2, 'acesso reposto');
+reset role;
+-- SQL direto (administração) não precisa de convite
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000008', 'admin-sql@teste.local');
+delete from auth.users where id = '00000000-0000-0000-0000-000000000008';
+
 \echo 'TODOS OS TESTES PASSARAM'

@@ -1,5 +1,6 @@
 "use client";
 
+import { CampoPalavraPasse } from "@/components/campo-palavra-passe";
 import { useActionState, useState } from "react";
 import { Alerta, Botao, Campo } from "@/components/ui";
 import { BotaoConfirmar, BotaoSubmeter } from "@/components/botoes-formulario";
@@ -23,18 +24,18 @@ export function FormularioPalavraPasse() {
   return (
     <form action={acao} className="space-y-4">
       {estado.mensagem && <Alerta>{estado.mensagem}</Alerta>}
-      <Campo rotulo="Palavra-passe atual" nome="atual" type="password" autoComplete="current-password" required erros={estado.erros?.atual} />
-      <Campo
+      <CampoPalavraPasse rotulo="Palavra-passe atual" nome="atual" autoComplete="current-password" required erros={estado.erros?.atual} />
+      <CampoPalavraPasse
         rotulo="Nova palavra-passe"
         nome="nova"
-        type="password"
+       
         autoComplete="new-password"
         minLength={12}
         required
         erros={estado.erros?.nova}
         ajuda="Pelo menos 12 caracteres. Uma frase longa é mais segura e fácil de lembrar. É recusada se aparecer em fugas de dados conhecidas."
       />
-      <Campo rotulo="Repetir a nova palavra-passe" nome="confirmacao" type="password" autoComplete="new-password" required erros={estado.erros?.confirmacao} />
+      <CampoPalavraPasse rotulo="Repetir a nova palavra-passe" nome="confirmacao" autoComplete="new-password" required erros={estado.erros?.confirmacao} />
       <div className="flex flex-wrap items-center gap-3">
         <BotaoSubmeter textoPendente="A alterar…">Alterar palavra-passe</BotaoSubmeter>
         <span className="text-xs text-slate-500">As sessões noutros dispositivos são terminadas.</span>
@@ -78,7 +79,7 @@ export function AdicionarAutenticador({ sugestao }: { sugestao: string }) {
           erros={estado.erros?.nome}
           ajuda="Para o distinguir no início de sessão (ex.: Telemóvel de reserva, Tablet do escritório)."
         />
-        <Campo rotulo="Palavra-passe atual" nome="palavra_passe" type="password" autoComplete="current-password" required erros={estado.erros?.palavra_passe} />
+        <CampoPalavraPasse rotulo="Palavra-passe atual" nome="palavra_passe" autoComplete="current-password" required erros={estado.erros?.palavra_passe} />
         <div className="flex gap-3">
           <BotaoSubmeter textoPendente="Aguarde…">Continuar</BotaoSubmeter>
           <Botao type="button" variante="secundario" onClick={() => setAberto(false)}>
@@ -133,7 +134,7 @@ export function RemoverAutenticador({ id, nome }: { id: string; nome: string }) 
     <form action={acao} className="mt-3 space-y-3 rounded-lg border border-red-200 bg-red-50/50 p-3">
       <input type="hidden" name="fator" value={id} />
       {estado.mensagem && <Alerta>{estado.mensagem}</Alerta>}
-      <Campo rotulo={`Palavra-passe atual, para remover "${nome}"`} nome="palavra_passe" type="password" autoComplete="current-password" required autoFocus />
+      <CampoPalavraPasse rotulo={`Palavra-passe atual, para remover "${nome}"`} nome="palavra_passe" autoComplete="current-password" required autoFocus />
       <div className="flex gap-3">
         <BotaoSubmeter variante="perigo" textoPendente="A remover…">
           Remover autenticador

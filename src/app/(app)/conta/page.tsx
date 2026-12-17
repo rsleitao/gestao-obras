@@ -25,6 +25,10 @@ const EVENTOS: Record<string, { texto: string; cor: "cinza" | "verde" | "vermelh
   fator_removido: { texto: "Autenticador removido", cor: "amarelo" },
   sessao_terminada: { texto: "Sessão terminada", cor: "amarelo" },
   outras_sessoes_terminadas: { texto: "Outras sessões terminadas", cor: "amarelo" },
+  convite_criado: { texto: "Convite criado", cor: "azul" },
+  convite_cancelado: { texto: "Convite cancelado", cor: "cinza" },
+  acesso_retirado: { texto: "Acesso retirado a outra pessoa", cor: "amarelo" },
+  acesso_reposto: { texto: "Acesso reposto a outra pessoa", cor: "azul" },
 };
 
 const DIAS_ALERTA = 30;

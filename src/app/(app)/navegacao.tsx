@@ -28,6 +28,7 @@ const GRUPOS: { titulo?: string; ligacoes: { href: string; texto: string; icone:
     titulo: "Definições",
     ligacoes: [
       { href: "/conta", texto: "Conta", icone: "conta" },
+      { href: "/utilizadores", texto: "Utilizadores", icone: "utilizadores" },
       { href: "/importar", texto: "Importar Excel", icone: "importar" },
     ],
   },

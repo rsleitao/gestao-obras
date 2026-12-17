@@ -20,6 +20,22 @@ Em **Definições → Conta** (ou clicando no email, no fundo do menu):
 - **Registo de segurança**: entradas, códigos errados, mudanças de palavra-passe, autenticadores e sessões terminadas. Não pode ser alterado nem apagado.
 - **Mudar o email**: no painel do Supabase (Authentication → Users), de propósito fora da aplicação.
 
+Em todos os campos de palavra-passe, o botão do **olho** mostra ou esconde o que se escreveu.
+
+## Utilizadores (convites)
+Em **Definições → Utilizadores**. Contas novas só por convite; todas têm o mesmo acesso e exigem 2FA.
+
+1. **Convidar pessoa**: nome e email → **Criar convite**. Aparece um link (só desta vez): **Copiar link** ou
+   **Enviar por WhatsApp**. O link vale **7 dias** e só pode ser usado **uma vez**.
+2. A pessoa abre o link, escolhe a palavra-passe e configura o 2FA no telemóvel. Fica logo com acesso.
+3. Se o link se perder ou expirar, crie outro convite para o mesmo email: o anterior deixa de funcionar.
+   Em **Convites em aberto** pode também **Cancelar** um convite.
+
+- **Retirar acesso** (ex.: alguém que saiu): a pessoa é posta fora de imediato, em todos os dispositivos.
+  A conta passa para **Sem acesso**, de onde pode **Repor acesso** mais tarde. Não pode retirar o seu próprio acesso.
+- Criar contas no painel do Supabase deixa de ser possível (o registo exige convite). Para criar uma conta, use sempre o convite.
+- Estas ações ficam no **Registo de segurança** de quem as fez.
+
 ## Ordem de trabalho
 
 ### 1. Dados base (uma vez, e depois quando surgirem novos)

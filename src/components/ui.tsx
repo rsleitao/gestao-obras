@@ -177,13 +177,13 @@ export function Td({ children, direita, className }: { children?: ReactNode; dir
 // Formulários
 // ---------------------------------------------------------------------------
 
-const classeInput =
+export const classeInput =
   "block w-full rounded-md border-0 bg-white px-3 py-2 text-sm text-slate-900 ring-1 ring-inset ring-slate-300 " +
   "placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-blue-700 disabled:bg-slate-50 aria-[invalid=true]:ring-red-500";
 
-type BaseCampo = { rotulo: string; nome: string; erros?: string[]; ajuda?: ReactNode; className?: string };
+export type BaseCampo = { rotulo: string; nome: string; erros?: string[]; ajuda?: ReactNode; className?: string };
 
-function Envolvente({ rotulo, nome, erros, ajuda, className, obrigatorio, children }: BaseCampo & { obrigatorio?: boolean; children: ReactNode }) {
+export function Envolvente({ rotulo, nome, erros, ajuda, className, obrigatorio, children }: BaseCampo & { obrigatorio?: boolean; children: ReactNode }) {
   return (
     <div className={className}>
       <label htmlFor={nome} className="mb-1 block text-sm font-medium text-slate-700">

@@ -2,7 +2,7 @@
 
 # Gestão de Obras — regras do projeto
 
-Aplicação interna (1 utilizador) para controlar custo, venda e lucro por obra.
+Aplicação interna (poucos utilizadores, todos com o mesmo acesso) para controlar custo, venda e lucro por obra.
 Stack: Next.js 16 (App Router, Server Actions) + Supabase (Postgres, Auth) + Vercel.
 Idioma da interface, código de domínio e mensagens: **português de Portugal**.
 
@@ -29,6 +29,9 @@ Idioma da interface, código de domínio e mensagens: **português de Portugal**
 - Toda a tabela nova em `public`: RLS ativo + política `(select private.autorizado())`
   + `revoke` de `anon` + triggers de `atualizado_em` e `auditoria`.
 - `private.autorizado()` exige utilizador em `private.utilizadores_autorizados` E sessão `aal2` (2FA).
+- Contas só por convite (`private.convites`, só o hash SHA-256 do token): triggers em `auth.users`
+  recusam registos do serviço de autenticação sem convite válido para esse email, autorizam a conta
+  criada e retiram o token dos metadados (também em `auth.identities`). Gestão em `/utilizadores`.
 - Vistas sempre `with (security_invoker = true)`.
 - Funções: `set search_path = ''` e nomes qualificados; `security definer` só quando indispensável.
 - Supabase só no servidor (`src/lib/supabase/server.ts`). Nunca `service_role` na app.
