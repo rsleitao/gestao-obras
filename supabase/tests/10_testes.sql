@@ -659,6 +659,28 @@ select pg_temp.igual((select count(*) from public.artigos where codigo = 'TOC-IM
   and preco_venda_habitual = 12 and familia_id is not null), 1, 'atualização mantém a família quando o ficheiro não a traz');
 select pg_temp.deve_falhar($q$select public.importar_artigos('[{"codigo":"TOC-IMP-3","descricao":"x","unidade":"caixote","iva_taxa":23}]'::jsonb)$q$, 'unidade inválida');
 select pg_temp.deve_falhar($q$select public.importar_artigos('[{"codigo":"toc-imp-2","descricao":"x","unidade":"un","iva_taxa":23}]'::jsonb)$q$, 'código repetido (maiúsculas)');
+-- Com fornecedor: código <nº>-<código fornecedor>, fornecedor principal e referência
+select public.importar_artigos(jsonb_build_array(jsonb_build_object(
+  'codigo', (select codigo from public.fornecedores where nome = 'Imp Forn Cod') || '-AbC 1', 'descricao', 'Imp com fornecedor',
+  'unidade', 'un', 'iva_taxa', 23, 'arquivado', false, 'ordem', 1,
+  'fornecedor_id', (select id from public.fornecedores where nome = 'Imp Forn Cod'), 'referencia_fornecedor', 'AbC 1')));
+select pg_temp.igual((select count(*) from public.artigos a join public.fornecedores f on f.id = a.fornecedor_id
+  join public.artigo_referencias r on r.artigo_id = a.id and r.fornecedor_id = f.id and r.referencia = 'AbC 1'
+  where f.nome = 'Imp Forn Cod' and a.referencia_fornecedor = 'AbC 1' and a.codigo = f.codigo || '-AbC 1'), 1, 'artigo importado com fornecedor principal');
+-- Artigo existente sem fornecedor passa a tê-lo como principal
+select public.importar_artigos(jsonb_build_array(jsonb_build_object(
+  'id', (select id from public.artigos where codigo = 'TOC-IMP-2'), 'descricao', 'Imp artigo 2', 'unidade', 'm', 'iva_taxa', 6, 'arquivado', false,
+  'fornecedor_id', (select id from public.fornecedores where nome = 'Imp Forn Auto'), 'referencia_fornecedor', 'T2')));
+select pg_temp.igual((select count(*) from public.artigos a join public.fornecedores f on f.id = a.fornecedor_id
+  where a.codigo = 'TOC-IMP-2' and f.nome = 'Imp Forn Auto' and a.referencia_fornecedor = 'T2'), 1, 'existente sem fornecedor ganha principal (código mantém-se)');
+-- Existente com outro principal: fica referência adicional, o principal não muda
+select public.importar_artigos(jsonb_build_array(jsonb_build_object(
+  'id', (select id from public.artigos where codigo = 'TOC-IMP-2'), 'descricao', 'Imp artigo 2', 'unidade', 'm', 'iva_taxa', 6, 'arquivado', false,
+  'fornecedor_id', (select id from public.fornecedores where nome = 'Imp Forn Cod'), 'referencia_fornecedor', 'X9')));
+select pg_temp.igual((select count(*) from public.artigos a join public.fornecedores f on f.id = a.fornecedor_id
+  where a.codigo = 'TOC-IMP-2' and f.nome = 'Imp Forn Auto'), 1, 'principal mantém-se');
+select pg_temp.igual((select count(*) from public.artigo_referencias r join public.artigos a on a.id = r.artigo_id where a.codigo = 'TOC-IMP-2'), 2,
+  'referência adicional do outro fornecedor');
 reset role;
 set role authenticated;
 do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000002","aal":"aal2","session_id":"5e550000-0000-4000-8000-000000000002"}', false); end $$;

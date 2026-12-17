@@ -63,8 +63,15 @@ Regras:
 - NIF `999999990` (consumidor final) fica sem NIF; o prefixo `PT` é retirado. NIF inválido = erro na linha.
 - "Ativo? = Não" importa o registo como **arquivado**. Telefone: o fixo; se não houver, o telemóvel.
   Notas: as *Observações internas*.
-- Artigos: o código do TOC é mantido (o produto não fica com fornecedor principal: defina-o ao editar,
-  se quiser). Taxa de IVA Normal/Intermédia/Reduzida/Isenta = 23/13/6/0 %. Se os preços incluírem IVA,
+- **Modelos**: na página há um link para descarregar o **modelo Excel** de cada tipo, com as colunas certas
+  e a explicação de cada uma (folha *Resumo*). Útil para preparar tabelas próprias (ex.: fornecedores).
+- Artigos com fornecedor: preencha **Fornecedor** (nº de fornecedor, NIF ou nome exato; o fornecedor tem de
+  existir — importe primeiro os fornecedores) e **Código fornecedor**. O código do produto fica
+  `<nº fornecedor>-<código fornecedor>` (ex.: `50-efap16A`) e o fornecedor fica como principal.
+  Não é preciso acrescentar o prefixo à mão. Um artigo que já exista (pelo código do fornecedor, pelo código
+  do produto ou pelo *Código* do ficheiro) mantém o código; se já tiver outro fornecedor principal, o código
+  fica nas *Referências dos fornecedores*.
+- Artigos sem fornecedor: usa-se a coluna *Código* (ex.: o código do TOC). Taxa de IVA Normal/Intermédia/Reduzida/Isenta = 23/13/6/0 %. Se os preços incluírem IVA,
   é retirado. Unidade desconhecida fica `un` (com aviso). As **famílias** que não existam são criadas.
   O preço de compra de um artigo que já existe só é preenchido se estiver vazio (normalmente vem das compras).
 - Fornecedores novos recebem o número seguinte; se o ficheiro tiver uma coluna *Código* com um número

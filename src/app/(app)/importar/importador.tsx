@@ -9,7 +9,11 @@ import { processarImportacao, type EstadoImportacao } from "./acoes";
 const OPCOES: { valor: TipoImportacao; texto: string; ajuda: string }[] = [
   { valor: "clientes", texto: "Clientes", ajuda: "Reconhece os existentes pelo NIF (ou pelo nome, se não tiverem NIF)." },
   { valor: "fornecedores", texto: "Fornecedores", ajuda: "Reconhece os existentes pelo NIF (ou pelo nome). Os novos recebem o número seguinte." },
-  { valor: "artigos", texto: "Artigos (produtos)", ajuda: "Reconhece os existentes pelo código. As famílias que não existam são criadas." },
+  {
+    valor: "artigos",
+    texto: "Artigos (produtos)",
+    ajuda: "Com Fornecedor e Código fornecedor, o código fica <nº fornecedor>-<código fornecedor>. Reconhece os existentes pelo código. As famílias que não existam são criadas.",
+  },
 ];
 
 const inicial: EstadoImportacao = { fase: "inicio" };
@@ -113,7 +117,11 @@ export function Importador({ tipoInicial }: { tipoInicial: TipoImportacao }) {
               className="mt-1 block w-full text-sm text-slate-700 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-medium file:text-slate-800 hover:file:bg-slate-200"
             />
             <p className="mt-1 text-xs text-slate-500">
-              No TOC Online, exporte a lista para Excel. Até 5000 linhas e 3,5 MB por ficheiro. Nada é gravado antes de confirmar.
+              Use a lista exportada do TOC Online ou o{" "}
+              <a href={`/importar/modelo?tipo=${tipo}`} className="font-medium text-blue-700 underline hover:text-blue-900" download>
+                modelo de {opcao.texto.toLowerCase()} (Excel)
+              </a>
+              . Até 5000 linhas e 3,5 MB por ficheiro. Nada é gravado antes de confirmar.
             </p>
           </div>
 

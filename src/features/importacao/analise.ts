@@ -62,7 +62,7 @@ function normalizar(s: string): string {
 type Campo =
   | "nif" | "nome" | "email" | "telefone" | "telemovel" | "morada" | "codigo_postal" | "localidade"
   | "observacoes" | "notas" | "ativo" | "codigo" | "descricao" | "familia" | "unidade" | "iva"
-  | "iva_incluido" | "preco_venda" | "preco_compra";
+  | "iva_incluido" | "preco_venda" | "preco_compra" | "fornecedor" | "codigo_fornecedor";
 
 const SINONIMOS: Record<Campo, string[]> = {
   nif: ["nif", "nif/nipc", "nipc", "contribuinte", "n contribuinte", "no contribuinte", "nº contribuinte", "numero de contribuinte"],
@@ -76,7 +76,7 @@ const SINONIMOS: Record<Campo, string[]> = {
   observacoes: ["observacoes internas"],
   notas: ["notas", "observacoes"],
   ativo: ["ativo", "activo"],
-  codigo: ["codigo", "codigo do produto", "codigo do fornecedor", "n fornecedor", "nº fornecedor", "referencia"],
+  codigo: ["codigo", "codigo do produto", "codigo produto", "referencia", "ref"],
   descricao: ["descricao / nome", "descricao", "designacao do produto"],
   familia: ["familia"],
   unidade: ["uni", "unidade", "un", "unid"],
@@ -84,23 +84,37 @@ const SINONIMOS: Record<Campo, string[]> = {
   iva_incluido: ["iva incluido nos precos", "iva incluido", "precos com iva"],
   preco_venda: ["preco de venda", "pvp", "preco venda", "preco"],
   preco_compra: ["preco de compra", "custo", "preco custo", "preco de custo"],
+  fornecedor: ["fornecedor", "n fornecedor", "nº fornecedor", "n.º fornecedor", "no fornecedor", "numero fornecedor", "fornecedor principal"],
+  codigo_fornecedor: [
+    "codigo fornecedor", "codigo do fornecedor", "codigo no fornecedor", "ref. fornecedor", "ref fornecedor",
+    "referencia fornecedor", "referencia do fornecedor",
+  ],
 };
 
 const CAMPOS_TIPO: Record<TipoImportacao, Campo[]> = {
   clientes: ["nif", "nome", "email", "telefone", "telemovel", "morada", "codigo_postal", "localidade", "observacoes", "notas", "ativo"],
   fornecedores: ["codigo", "nif", "nome", "email", "telefone", "telemovel", "morada", "codigo_postal", "localidade", "observacoes", "notas", "ativo"],
-  artigos: ["codigo", "descricao", "familia", "unidade", "iva", "iva_incluido", "preco_venda", "preco_compra", "notas", "observacoes", "ativo"],
+  artigos: ["fornecedor", "codigo_fornecedor", "codigo", "descricao", "familia", "unidade", "iva", "iva_incluido", "preco_venda", "preco_compra", "notas", "observacoes", "ativo"],
 };
 
-const OBRIGATORIOS: Record<TipoImportacao, Campo[]> = {
-  clientes: ["nome"],
-  fornecedores: ["nome"],
-  artigos: ["codigo", "descricao"],
+/** Colunas obrigatórias; nos artigos, «Código» pode ser substituído por «Fornecedor» + «Código fornecedor». */
+function cabecalhoCompleto(tipo: TipoImportacao, c: Colunas): boolean {
+  if (tipo !== "artigos") return c.nome !== undefined;
+  return c.descricao !== undefined && (c.codigo !== undefined || (c.fornecedor !== undefined && c.codigo_fornecedor !== undefined));
+}
+const FALTA_CABECALHO: Record<TipoImportacao, string> = {
+  clientes: "«Nome»",
+  fornecedores: "«Nome»",
+  artigos: "«Descrição» e «Código» (ou «Fornecedor» e «Código fornecedor»)",
 };
 
-/** Na folha de produtos do TOC, "Nome" é a descrição. */
 function sinonimos(tipo: TipoImportacao, campo: Campo): string[] {
+  // Na folha de produtos do TOC, "Nome" é a descrição.
   if (tipo === "artigos" && campo === "descricao") return [...SINONIMOS.descricao, "nome"];
+  // Nos fornecedores, o "código" é o nº de fornecedor.
+  if (tipo === "fornecedores" && campo === "codigo") {
+    return ["codigo", "codigo fornecedor", "codigo do fornecedor", "n fornecedor", "nº fornecedor", "n.º fornecedor", "numero"];
+  }
   return SINONIMOS[campo];
 }
 
@@ -129,15 +143,14 @@ function encontrarTabela(tipo: TipoImportacao, folhas: Folha[]) {
   for (const folha of ordenadas) {
     for (let i = 0; i < Math.min(15, folha.linhas.length); i++) {
       const colunas = mapearCabecalho(tipo, folha.linhas[i].celulas);
-      if (OBRIGATORIOS[tipo].every((c) => colunas[c] !== undefined)) {
+      if (cabecalhoCompleto(tipo, colunas)) {
         return { folha, colunas, dados: folha.linhas.slice(i + 1) };
       }
     }
   }
-  const nomes = OBRIGATORIOS[tipo].map((c) => `«${sinonimos(tipo, c)[0]}»`).join(" e ");
   throw new ErroFicheiro(
-    `Não encontrei a tabela de ${TIPOS[tipo].titulo.toLowerCase()} no ficheiro: falta a linha de cabeçalhos com a coluna ${nomes}. ` +
-      "Confirme que escolheu o tipo certo e o ficheiro exportado do TOC Online.",
+    `Não encontrei a tabela de ${TIPOS[tipo].titulo.toLowerCase()} no ficheiro: falta a linha de cabeçalhos com ${FALTA_CABECALHO[tipo]}. ` +
+      "Confirme que escolheu o tipo certo, ou use o modelo desta página.",
   );
 }
 
@@ -216,7 +229,7 @@ type Entidade = {
 };
 type Artigo = {
   id: string; codigo: string; descricao: string; unidade: string; iva_taxa: number; preco_venda_habitual: number | null;
-  preco_compra: number | null; familia_id: string | null; notas: string | null; arquivado: boolean;
+  preco_compra: number | null; familia_id: string | null; notas: string | null; arquivado: boolean; fornecedor_id: string | null;
 };
 
 class Registo {
@@ -419,21 +432,45 @@ const ROTULOS: Record<string, string> = {
   nome: "nome", nif: "NIF", email: "email", telefone: "telefone", morada: "morada", codigo_postal: "código postal",
   localidade: "localidade", notas: "notas", arquivado: "ativo/arquivado", descricao: "descrição", unidade: "unidade",
   iva_taxa: "IVA", preco_venda_habitual: "preço de tabela", preco_compra: "preço de compra", familia: "família",
+  fornecedor: "fornecedor",
 };
 const rotuloCampo = (c: string) => ROTULOS[c] ?? c;
 
 async function analisarArtigos(supabase: Cliente, dados: Linha[], valor: Valor, tem: Tem, reg: Registo) {
-  const [{ linhas: existentes }, { linhas: familias }] = await Promise.all([
+  const [{ linhas: existentes }, { linhas: familias }, { linhas: fornecedores }, { linhas: referencias }] = await Promise.all([
     buscarTodos(
       (de, ate) =>
         supabase.from("artigos")
-          .select("id, codigo, descricao, unidade, iva_taxa, preco_venda_habitual, preco_compra, familia_id, notas, arquivado")
+          .select("id, codigo, descricao, unidade, iva_taxa, preco_venda_habitual, preco_compra, familia_id, notas, arquivado, fornecedor_id")
           .order("id").range(de, ate),
       200000,
     ),
     buscarTodos((de, ate) => supabase.from("familias").select("id, nome, familia_pai_id").order("id").range(de, ate), 50000),
+    buscarTodos((de, ate) => supabase.from("fornecedores").select("id, codigo, nome, nif").order("id").range(de, ate), 100000),
+    buscarTodos((de, ate) => supabase.from("artigo_referencias").select("artigo_id, fornecedor_id, referencia").order("id").range(de, ate), 400000),
   ]);
   const porCodigo = new Map((existentes as Artigo[]).map((a) => [a.codigo.toUpperCase(), a]));
+  const porId = new Map((existentes as Artigo[]).map((a) => [a.id, a]));
+  const chaveRef = (fornecedorId: string, ref: string) => `${fornecedorId}\u0000${ref}`;
+  const porRef = new Map(referencias.map((r) => [chaveRef(r.fornecedor_id, r.referencia), r.artigo_id]));
+
+  // Fornecedor: pelo nº de fornecedor, pelo NIF ou pelo nome (se for único).
+  const fornPorNumero = new Map(fornecedores.map((f) => [f.codigo, f]));
+  const fornPorNif = new Map(fornecedores.filter((f) => f.nif).map((f) => [f.nif as string, f]));
+  const fornPorNome = new Map<string, typeof fornecedores>();
+  for (const f of fornecedores) fornPorNome.set(normalizar(f.nome), [...(fornPorNome.get(normalizar(f.nome)) ?? []), f]);
+  const resolverFornecedor = (t: string): { f?: (typeof fornecedores)[number]; erro?: string } => {
+    if (/^\d{1,9}$/.test(t)) {
+      const f = fornPorNumero.get(Number(t));
+      return f ? { f } : { erro: `Não existe o fornecedor nº ${t}. Importe primeiro os fornecedores.` };
+    }
+    const { nif } = lerNif(t);
+    if (nif && fornPorNif.has(nif)) return { f: fornPorNif.get(nif) };
+    const mesmos = fornPorNome.get(normalizar(t)) ?? [];
+    if (mesmos.length === 1) return { f: mesmos[0] };
+    if (mesmos.length > 1) return { erro: `Há ${mesmos.length} fornecedores com o nome «${t}». Use o nº de fornecedor.` };
+    return { erro: `Fornecedor «${t}» não encontrado. Importe primeiro os fornecedores ou use o nº de fornecedor.` };
+  };
   // Mesma regra da BD: por nome, preferindo a família de topo.
   const familiaPorNome = new Map<string, string>();
   for (const f of [...familias].sort((a, b) => Number(a.familia_pai_id !== null) - Number(b.familia_pai_id !== null))) {
@@ -449,18 +486,36 @@ async function analisarArtigos(supabase: Cliente, dados: Linha[], valor: Valor, 
 
   for (const { numero, celulas } of dados) {
     const v = (c: Campo) => valor(celulas, c);
-    const codigo = v("codigo").replace(/[\u0000-\u001f\u007f]/g, "").trim();
+    const limpo = (c: Campo) => v(c).replace(/[\u0000-\u001f\u007f]/g, "").trim();
+    const codigoFicheiro = limpo("codigo");
+    const ref = limpo("codigo_fornecedor");
+    const textoForn = limpo("fornecedor");
+
+    let forn: (typeof fornecedores)[number] | undefined;
+    if (textoForn) {
+      const r = resolverFornecedor(textoForn);
+      if (r.erro) {
+        reg.add(numero, "erro", r.erro);
+        continue;
+      }
+      forn = r.f;
+    } else if (ref) {
+      reg.add(numero, "erro", `Tem «Código fornecedor» (${ref.slice(0, 60)}) mas falta o «Fornecedor».`);
+      continue;
+    }
+    if (ref.length > 60) {
+      reg.add(numero, "erro", "«Código fornecedor» com mais de 60 caracteres.");
+      continue;
+    }
+
+    // Com fornecedor e código do fornecedor, o código do produto é <nº fornecedor>-<código fornecedor>.
+    const codigo = forn && ref ? `${forn.codigo}-${ref}` : codigoFicheiro;
     if (!codigo) {
-      reg.add(numero, "erro", "Falta o código.");
+      reg.add(numero, "erro", "Falta o código (ou o fornecedor e o código fornecedor).");
       continue;
     }
     if (codigo.length < 2 || codigo.length > 70) {
       reg.add(numero, "erro", `Código «${codigo.slice(0, 80)}» inválido: entre 2 e 70 caracteres.`);
-      continue;
-    }
-    const chave = codigo.toUpperCase();
-    if (vistos.has(chave)) {
-      reg.add(numero, "erro", `Código repetido no ficheiro (igual à linha ${vistos.get(chave)}).`);
       continue;
     }
     const descricao = cortar(v("descricao"), 300);
@@ -468,8 +523,28 @@ async function analisarArtigos(supabase: Cliente, dados: Linha[], valor: Valor, 
       reg.add(numero, "erro", "Falta a descrição.");
       continue;
     }
+
+    // Artigo existente: pelo código do fornecedor, pelo código do produto ou pelo código do ficheiro
+    // (ex.: importado antes só com o código do TOC).
+    const idPorRef = forn && ref ? porRef.get(chaveRef(forn.id, ref)) : undefined;
+    const atual =
+      (idPorRef ? porId.get(idPorRef) : undefined) ??
+      porCodigo.get(codigo.toUpperCase()) ??
+      (codigoFicheiro ? porCodigo.get(codigoFicheiro.toUpperCase()) : undefined);
+    const chave = atual ? `id:${atual.id}` : `novo:${codigo.toUpperCase()}`;
+    if (vistos.has(chave)) {
+      reg.add(numero, "erro", `Artigo repetido no ficheiro (igual à linha ${vistos.get(chave)}).`);
+      continue;
+    }
+    if (forn && ref && idPorRef === undefined) {
+      const k = `ref:${chaveRef(forn.id, ref)}`;
+      if (vistos.has(k)) {
+        reg.add(numero, "erro", `Código fornecedor repetido no ficheiro (igual à linha ${vistos.get(k)}).`);
+        continue;
+      }
+      vistos.set(k, numero);
+    }
     vistos.set(chave, numero);
-    const atual = porCodigo.get(chave);
 
     const ficheiro: { descricao: string; unidade?: string; iva_taxa?: number; preco_venda_habitual?: number; preco_compra?: number; notas?: string; arquivado?: boolean } = { descricao };
 
@@ -522,6 +597,8 @@ async function analisarArtigos(supabase: Cliente, dados: Linha[], valor: Valor, 
       const mudou: string[] = (["descricao", "unidade", "iva_taxa", "preco_venda_habitual", "preco_compra", "notas", "arquivado"] as const)
         .filter((c) => final[c] !== atual[c]);
       if (nomeFamilia && familiaId !== atual.familia_id) mudou.push("familia");
+      const refNova = forn && ref && idPorRef === undefined;
+      if ((forn && !atual.fornecedor_id) || refNova) mudou.push("fornecedor");
       if (mudou.length === 0) {
         iguais++;
         continue;
@@ -531,6 +608,7 @@ async function analisarArtigos(supabase: Cliente, dados: Linha[], valor: Valor, 
         id: atual.id, descricao: final.descricao, unidade: final.unidade, iva_taxa: final.iva_taxa,
         preco_venda_habitual: final.preco_venda_habitual, preco_compra: final.preco_compra, notas: final.notas,
         arquivado: final.arquivado, familia: nomeFamilia, ordem: numero,
+        fornecedor_id: forn?.id ?? null, referencia_fornecedor: forn && ref ? ref : null,
       });
       if (amostra.length < MAX_AMOSTRA) {
         amostra.push({ linha: numero, acao: "atualizar", chave: atual.codigo, nome: descricao, detalhe: `Muda: ${mudou.map(rotuloCampo).join(", ")}` });
@@ -541,12 +619,13 @@ async function analisarArtigos(supabase: Cliente, dados: Linha[], valor: Valor, 
         codigo, descricao, unidade: ficheiro.unidade ?? "un", iva_taxa: ficheiro.iva_taxa ?? 23,
         preco_venda_habitual: ficheiro.preco_venda_habitual ?? null, preco_compra: ficheiro.preco_compra ?? null,
         notas: ficheiro.notas ?? null, arquivado: ficheiro.arquivado ?? false, familia: nomeFamilia, ordem: numero,
+        fornecedor_id: forn?.id ?? null, referencia_fornecedor: forn && ref ? ref : null,
       });
       if (amostra.length < MAX_AMOSTRA) {
         const p = ficheiro.preco_venda_habitual;
         amostra.push({
           linha: numero, acao: "novo", chave: codigo, nome: descricao,
-          detalhe: [nomeFamilia, ficheiro.unidade ?? "un", `IVA ${ficheiro.iva_taxa ?? 23}%`, p !== undefined ? `${p.toFixed(2).replace(".", ",")} €` : null]
+          detalhe: [forn?.nome, nomeFamilia, ficheiro.unidade ?? "un", `IVA ${ficheiro.iva_taxa ?? 23}%`, p !== undefined ? `${p.toFixed(2).replace(".", ",")} €` : null]
             .filter(Boolean).join(" · "),
         });
       }
