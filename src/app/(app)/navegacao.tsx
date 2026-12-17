@@ -22,12 +22,14 @@ const GRUPOS: { titulo?: string; ligacoes: { href: string; texto: string; icone:
       { href: "/funcionarios", texto: "Funcionários", icone: "funcionarios" },
       { href: "/artigos", texto: "Artigos", icone: "artigos" },
       { href: "/familias", texto: "Famílias", icone: "familias" },
-      { href: "/importar", texto: "Importar Excel", icone: "importar" },
     ],
   },
   {
     titulo: "Definições",
-    ligacoes: [{ href: "/conta", texto: "Conta", icone: "conta" }],
+    ligacoes: [
+      { href: "/conta", texto: "Conta", icone: "conta" },
+      { href: "/importar", texto: "Importar Excel", icone: "importar" },
+    ],
   },
 ];
 

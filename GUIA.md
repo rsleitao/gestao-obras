@@ -32,7 +32,7 @@ Em **Definições → Conta** (ou clicando no email, no fundo do menu):
 | **Artigos** | Cada produto: descrição, **fornecedor**, **código fornecedor** (o código que esse fornecedor usa), unidade, IVA, **preço de tabela** (sugerido como preço de venda) e **preço de compra**. O **código do produto** gera-se ao criar: `<nº do fornecedor>-<código fornecedor>` (ex.: `50-efap16A`); sem código do fornecedor fica automático (`ART-0001`, …). **Depois de criado não muda**, mesmo que se troque o fornecedor. O mesmo artigo pode ser comprado a outros fornecedores: em *Referências dos fornecedores* guarda-se o código de cada um. |
 
 #### Importar do TOC Online (Excel)
-Em **Importar Excel** (ou no botão *Importar Excel* das listas de Clientes, Fornecedores e Artigos)
+Em **Definições › Importar Excel** (ou no botão *Importar Excel* das listas de Clientes, Fornecedores e Artigos)
 carregam-se as listas exportadas do TOC Online em `.xlsx`:
 
 1. Escolha o que vai importar (Clientes, Fornecedores ou Artigos) e o ficheiro. Clique **Analisar ficheiro**.
