@@ -64,6 +64,9 @@ export default async function Pagina({ searchParams }: PageProps<"/artigos">) {
             <LinkBotao variante="secundario" href="/artigos/precos">
               Preços a rever
             </LinkBotao>
+            <LinkBotao variante="secundario" href="/importar?tipo=artigos">
+              Importar Excel
+            </LinkBotao>
             <LinkBotao href="/artigos/novo">Novo artigo</LinkBotao>
           </>
         }

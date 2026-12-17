@@ -730,6 +730,14 @@ export type Database = {
         Args: { p_obra_id: string | null; p_precos: Json | null };
         Returns: number;
       };
+      importar_artigos: {
+        Args: { p_linhas: Json | null };
+        Returns: Json;
+      };
+      importar_entidades: {
+        Args: { p_tabela: string | null; p_linhas: Json | null };
+        Returns: Json;
+      };
       nivel_sessao: {
         Args: Record<string, never>;
         Returns: string;

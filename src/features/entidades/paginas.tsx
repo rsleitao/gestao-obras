@@ -70,7 +70,15 @@ export async function ListaEntidades({ tabela, searchParams }: { tabela: TabelaE
 
   return (
     <>
-      <CabecalhoPagina titulo={t.titulo} acoes={<LinkBotao href={`/${tabela}/novo`}>{t.novo}</LinkBotao>} />
+      <CabecalhoPagina titulo={t.titulo} acoes={
+          <>
+            <LinkBotao variante="secundario" href={`/importar?tipo=${tabela}`}>
+              Importar Excel
+            </LinkBotao>
+            <LinkBotao href={`/${tabela}/novo`}>{t.novo}</LinkBotao>
+          </>
+        }
+      />
       <MensagemOk ok={searchParams.ok} />
       <BarraPesquisa q={q} placeholder={fornecedores ? "Código, nome, NIF ou localidade" : "Nome, NIF ou localidade"} arquivados={arquivados} />
       {data.length === 0 ? (

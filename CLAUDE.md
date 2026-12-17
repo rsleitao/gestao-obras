@@ -20,6 +20,9 @@ Idioma da interface, código de domínio e mensagens: **português de Portugal**
   outra obra, para o armazém (`para_armazem`) ou "outra saída"; do armazém para uma obra ou outra
   saída através de `saida_stock()` (FIFO, atómico). O lote de destino é criado automaticamente com
   o custo efetivo de origem. Material em armazém não tem preço de venda.
+- Importação Excel (TOC Online): `src/features/importacao/` (leitor .xlsx próprio com fflate, sem
+  bibliotecas externas; análise sem gravar) + RPCs `importar_entidades` / `importar_artigos`
+  (security invoker, tudo ou nada). A gravação volta a ler e a analisar o ficheiro no servidor.
 - Lucro calculado nas vistas `v_materiais` / `v_obras_resumo` (preços sem IVA).
 
 ## Segurança (obrigatório)

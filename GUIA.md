@@ -31,6 +31,30 @@ Em **Definições → Conta** (ou clicando no email, no fundo do menu):
 | **Famílias** | Opcional. Grupos de artigos (ex.: Iluminação, Cabos), úteis para filtrar a lista. A família de um artigo escolhe-se ao editá-lo. |
 | **Artigos** | Cada produto: descrição, **fornecedor**, **código fornecedor** (o código que esse fornecedor usa), unidade, IVA, **preço de tabela** (sugerido como preço de venda) e **preço de compra**. O **código do produto** gera-se ao criar: `<nº do fornecedor>-<código fornecedor>` (ex.: `50-efap16A`); sem código do fornecedor fica automático (`ART-0001`, …). **Depois de criado não muda**, mesmo que se troque o fornecedor. O mesmo artigo pode ser comprado a outros fornecedores: em *Referências dos fornecedores* guarda-se o código de cada um. |
 
+#### Importar do TOC Online (Excel)
+Em **Importar Excel** (ou no botão *Importar Excel* das listas de Clientes, Fornecedores e Artigos)
+carregam-se as listas exportadas do TOC Online em `.xlsx`:
+
+1. Escolha o que vai importar (Clientes, Fornecedores ou Artigos) e o ficheiro. Clique **Analisar ficheiro**.
+2. A app mostra quantos são **novos**, quantos vão ser **atualizados**, quantos já estão **iguais** e
+   quais as linhas com **erros** (ficam de fora) ou **avisos** (o campo é ignorado), com o nº da linha no Excel.
+   Nesta fase **nada é gravado**.
+3. Clique **Importar**. Grava tudo de uma vez: se algo falhar, nada fica gravado.
+
+Regras:
+- Clientes e fornecedores já existentes são reconhecidos pelo **NIF** (ou pelo nome, se não tiverem NIF);
+  artigos pelo **código**. Os campos vazios no ficheiro **não apagam** o que já existe.
+- NIF `999999990` (consumidor final) fica sem NIF; o prefixo `PT` é retirado. NIF inválido = erro na linha.
+- "Ativo? = Não" importa o registo como **arquivado**. Telefone: o fixo; se não houver, o telemóvel.
+  Notas: as *Observações internas*.
+- Artigos: o código do TOC é mantido (o produto não fica com fornecedor principal: defina-o ao editar,
+  se quiser). Taxa de IVA Normal/Intermédia/Reduzida/Isenta = 23/13/6/0 %. Se os preços incluírem IVA,
+  é retirado. Unidade desconhecida fica `un` (com aviso). As **famílias** que não existam são criadas.
+  O preço de compra de um artigo que já existe só é preenchido se estiver vazio (normalmente vem das compras).
+- Fornecedores novos recebem o número seguinte; se o ficheiro tiver uma coluna *Código* com um número
+  livre, usa esse.
+- Até 5000 linhas e 3,5 MB por ficheiro.
+
 ### 2. Criar a obra
 **Obras → Nova obra.** O código é automático, com o ano da data de início (`2026-001`, `2026-002`…) e não se altera.
 

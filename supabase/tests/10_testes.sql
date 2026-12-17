@@ -620,6 +620,56 @@ select pg_temp.deve_falhar($q$select * from public.funcionarios$q$, 'anon lê fu
 reset role;
 
 -- =============================================================================
+-- Importação (Excel): tudo ou nada, códigos explícitos primeiro
+-- =============================================================================
+set role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","aal":"aal2","session_id":"5e550000-0000-4000-8000-000000000001"}', false); end $$;
+select pg_temp.igual((public.importar_entidades('clientes', '[
+  {"nome":"Imp Cliente A","nif":"508880017","email":"a@exemplo.example","arquivado":false},
+  {"nome":"Imp Cliente B","nif":null,"arquivado":true}]'::jsonb) ->> 'novos')::int, 2, 'importa clientes novos');
+select pg_temp.igual((select count(*) from public.clientes where nome like 'Imp Cliente %'), 2, 'clientes importados existem');
+select pg_temp.igual((public.importar_entidades('clientes', jsonb_build_array(jsonb_build_object(
+  'id', (select id from public.clientes where nif = '508880017'), 'nome', 'Imp Cliente A2', 'nif', '508880017', 'arquivado', false))) ->> 'atualizados')::int,
+  1, 'atualiza cliente existente');
+select pg_temp.igual((select count(*) from public.clientes where nome = 'Imp Cliente A2'), 1, 'cliente atualizado');
+-- Tudo ou nada: um NIF inválido anula a importação inteira
+select pg_temp.deve_falhar($q$select public.importar_entidades('clientes', '[{"nome":"Imp C","nif":"259990019"},{"nome":"Imp D","nif":"123"}]'::jsonb)$q$, 'importação com linha inválida');
+select pg_temp.igual((select count(*) from public.clientes where nome in ('Imp C', 'Imp D')), 0, 'nada fica gravado depois de um erro');
+select pg_temp.deve_falhar($q$select public.importar_entidades('obras', '[]'::jsonb)$q$, 'tabela não permitida');
+select pg_temp.deve_falhar($q$select public.importar_entidades('clientes', '{}'::jsonb)$q$, 'linhas que não são lista');
+select pg_temp.deve_falhar($q$select public.importar_entidades('clientes', (select jsonb_agg(jsonb_build_object('nome', 'x' || g)) from generate_series(1, 5001) g))$q$, 'mais de 5000 linhas');
+-- Fornecedores: os automáticos não ocupam o código indicado noutra linha
+select pg_temp.igual((public.importar_entidades('fornecedores', jsonb_build_array(
+  jsonb_build_object('nome', 'Imp Forn Auto', 'nif', '259990019', 'arquivado', false, 'ordem', 1),
+  jsonb_build_object('nome', 'Imp Forn Cod', 'codigo', (select max(codigo) + 1 from public.fornecedores), 'arquivado', false, 'ordem', 2))) ->> 'novos')::int,
+  2, 'importa fornecedores');
+select pg_temp.igual((select (select codigo from public.fornecedores where nome = 'Imp Forn Auto') - (select codigo from public.fornecedores where nome = 'Imp Forn Cod')), 1,
+  'código automático depois do código indicado');
+-- Artigos: cria famílias em falta e respeita o código do ficheiro
+select pg_temp.igual((public.importar_artigos('[
+  {"codigo":"TOC-IMP-1","descricao":"Imp artigo 1","unidade":"un","iva_taxa":23,"preco_venda_habitual":10,"preco_compra":6,"familia":"Imp Família","arquivado":false,"ordem":1},
+  {"codigo":"TOC-IMP-2","descricao":"Imp artigo 2","unidade":"m","iva_taxa":6,"familia":"imp família","arquivado":false,"ordem":2}]'::jsonb) ->> 'familias')::int,
+  1, 'cria a família em falta uma só vez');
+select pg_temp.igual((select count(*) from public.artigos a join public.familias f on f.id = a.familia_id
+  where a.codigo in ('TOC-IMP-1', 'TOC-IMP-2') and f.nome = 'Imp Família'), 2, 'artigos importados com família e código do ficheiro');
+select pg_temp.igual((public.importar_artigos(jsonb_build_array(jsonb_build_object(
+  'id', (select id from public.artigos where codigo = 'TOC-IMP-1'), 'descricao', 'Imp artigo 1b', 'unidade', 'un', 'iva_taxa', 23,
+  'preco_venda_habitual', 12, 'preco_compra', 6, 'familia', null, 'arquivado', false))) ->> 'atualizados')::int, 1, 'atualiza artigo');
+select pg_temp.igual((select count(*) from public.artigos where codigo = 'TOC-IMP-1' and descricao = 'Imp artigo 1b'
+  and preco_venda_habitual = 12 and familia_id is not null), 1, 'atualização mantém a família quando o ficheiro não a traz');
+select pg_temp.deve_falhar($q$select public.importar_artigos('[{"codigo":"TOC-IMP-3","descricao":"x","unidade":"caixote","iva_taxa":23}]'::jsonb)$q$, 'unidade inválida');
+select pg_temp.deve_falhar($q$select public.importar_artigos('[{"codigo":"toc-imp-2","descricao":"x","unidade":"un","iva_taxa":23}]'::jsonb)$q$, 'código repetido (maiúsculas)');
+reset role;
+set role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000002","aal":"aal2","session_id":"5e550000-0000-4000-8000-000000000002"}', false); end $$;
+select pg_temp.deve_falhar($q$select public.importar_entidades('clientes', '[{"nome":"Intruso"}]'::jsonb)$q$, 'intruso importa clientes');
+select pg_temp.deve_falhar($q$select public.importar_artigos('[]'::jsonb)$q$, 'intruso importa artigos');
+reset role;
+set role anon;
+select pg_temp.deve_falhar($q$select public.importar_entidades('clientes', '[]'::jsonb)$q$, 'anon importa');
+reset role;
+
+-- =============================================================================
 -- Utilizador de backup: lê tudo (incluindo a conta com 2FA), não altera nada
 -- =============================================================================
 select pg_temp.igual(

@@ -19,6 +19,11 @@ const nextConfig: NextConfig = {
   cacheComponents: false,
   partialPrefetching: false,
   poweredByHeader: false,
+  experimental: {
+    // Importação de Excel: ficheiros até 3,5 MB (validado na Server Action).
+    // O limite dos pedidos na Vercel é 4,5 MB.
+    serverActions: { bodySizeLimit: "4mb" },
+  },
   turbopack: {
     rules: {
       "*.css": {
