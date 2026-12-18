@@ -554,6 +554,8 @@ export type Database = {
           criado_em: string;
           atualizado_em: string;
           para_armazem: boolean;
+          devolucao: boolean;
+          documento: string | null;
         };
         Insert: {
           id?: string;
@@ -567,6 +569,8 @@ export type Database = {
           criado_em?: string;
           atualizado_em?: string;
           para_armazem?: boolean;
+          devolucao?: boolean;
+          documento?: string | null;
         };
         Update: {
           id?: string;
@@ -580,6 +584,8 @@ export type Database = {
           criado_em?: string;
           atualizado_em?: string;
           para_armazem?: boolean;
+          devolucao?: boolean;
+          documento?: string | null;
         };
         Relationships: [];
       };
@@ -675,6 +681,8 @@ export type Database = {
           linhas_sem_preco: number | null;
           concelho_dico: string | null;
           concelho_nome: string | null;
+          custo_devolucoes: number | null;
+          valor_creditado_devolucoes: number | null;
         };
         Relationships: [];
       };
@@ -703,6 +711,14 @@ export type Database = {
           criado_em: string | null;
           para_armazem: boolean | null;
           origem_armazem: boolean | null;
+          devolucao: boolean | null;
+          documento: string | null;
+          compra_id: string | null;
+          compra_documento: string | null;
+          compra_data: string | null;
+          fornecedor_id: string | null;
+          fornecedor_nome: string | null;
+          fornecedor_codigo: number | null;
         };
         Relationships: [];
       };
@@ -741,6 +757,10 @@ export type Database = {
       criar_convite: {
         Args: { p_email: string | null; p_nome: string | null };
         Returns: string;
+      };
+      devolucao_stock: {
+        Args: { p_artigo_id: string | null; p_fornecedor_id: string | null; p_quantidade: number | null; p_data: string | null; p_documento: string | null; p_valor_unitario: number | null; p_motivo: string | null };
+        Returns: number;
       };
       importar_artigos: {
         Args: { p_linhas: Json | null };

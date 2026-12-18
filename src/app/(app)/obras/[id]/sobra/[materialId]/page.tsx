@@ -2,15 +2,16 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { exigirSessao } from "@/lib/auth";
 import { idValido } from "@/lib/validacao";
-import { formatarNumero, formatarPreco, hojeISO } from "@/lib/formatos";
+import { formatarNumero, formatarPreco, hojeISO, valorDecimalInput } from "@/lib/formatos";
 import { CabecalhoPagina, Cartao } from "@/components/ui";
 import { registarSobra } from "../../../acoes";
 import { FormularioSobra } from "./formulario";
 
-export const metadata: Metadata = { title: "Registar sobra" };
+export const metadata: Metadata = { title: "Sobra ou devolução" };
 
-export default async function Pagina({ params }: PageProps<"/obras/[id]/sobra/[materialId]">) {
+export default async function Pagina({ params, searchParams }: PageProps<"/obras/[id]/sobra/[materialId]">) {
   const { id, materialId } = await params;
+  const { tipo } = await searchParams;
   if (!idValido(id) || !idValido(materialId)) notFound();
   const { supabase } = await exigirSessao();
 
@@ -27,7 +28,7 @@ export default async function Pagina({ params }: PageProps<"/obras/[id]/sobra/[m
   return (
     <>
       <CabecalhoPagina
-        titulo="Registar sobra"
+        titulo="Sobra ou devolução ao fornecedor"
         descricao={`${m.artigo_codigo} · ${m.artigo_descricao} — ${formatarNumero(m.quantidade)} ${m.artigo_unidade} a ${formatarPreco(m.custo_efetivo_unitario)}`}
       />
       <Cartao>
@@ -38,6 +39,9 @@ export default async function Pagina({ params }: PageProps<"/obras/[id]/sobra/[m
           unidade={m.artigo_unidade ?? ""}
           hoje={hojeISO()}
           voltar={`/obras/${id}`}
+          fornecedor={m.fornecedor_nome ?? "—"}
+          custoUnitario={valorDecimalInput(m.custo_efetivo_unitario)}
+          destinoInicial={tipo === "devolucao" ? "devolucao" : undefined}
         />
       </Cartao>
     </>

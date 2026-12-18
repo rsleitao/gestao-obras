@@ -7,7 +7,7 @@ import { anularMovimento } from "./acoes";
 
 type Movimento = Database["public"]["Views"]["v_sobras"]["Row"];
 
-/** Entradas por devolução e saídas do armazém (atribuições a obras e outras saídas). */
+/** Entradas por devolução de obras e saídas do armazém (atribuições a obras, devoluções ao fornecedor e outras saídas). */
 export function TabelaMovimentos({ movimentos, voltar, comArtigo }: { movimentos: Movimento[]; voltar: string; comArtigo: boolean }) {
   return (
     <Tabela>
@@ -47,6 +47,14 @@ export function TabelaMovimentos({ movimentos, voltar, comArtigo }: { movimentos
                   <Link href={`/obras/${m.destino_obra_id}`} className="text-blue-800 hover:underline">
                     {m.destino_obra_codigo} · {m.destino_obra_nome}
                   </Link>
+                </>
+              ) : m.devolucao ? (
+                <>
+                  <Distintivo cor="vermelho">Devolução</Distintivo> a{" "}
+                  <Link href={`/devolucoes/${m.id}`} className="text-blue-800 hover:underline">
+                    {m.fornecedor_nome}
+                  </Link>
+                  {m.documento ? ` · NC ${m.documento}` : " · nota de crédito por receber"}
                 </>
               ) : (
                 <>

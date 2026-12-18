@@ -13,6 +13,9 @@ export function FormularioSobra({
   unidade,
   hoje,
   voltar,
+  fornecedor,
+  custoUnitario,
+  destinoInicial,
 }: {
   acao: (anterior: EstadoFormulario, formData: FormData) => Promise<EstadoFormulario>;
   obras: { valor: string; texto: string }[];
@@ -20,18 +23,23 @@ export function FormularioSobra({
   unidade: string;
   hoje: string;
   voltar: string;
+  fornecedor: string;
+  /** Custo efetivo por unidade, no formato do campo (vírgula decimal). */
+  custoUnitario: string;
+  destinoInicial?: string;
 }) {
   const [estado, acaoForm] = useActionState(acao, estadoInicial);
   const v = (c: string, d = "") => estado.valores?.[c] ?? d;
   const e = (c: string) => estado.erros?.[c];
-  const [destino, setDestino] = useState(v("destino", obras.length > 0 ? "obra" : "saida"));
+  const [destino, setDestino] = useState(v("destino", destinoInicial ?? (obras.length > 0 ? "obra" : "saida")));
+  const devolucao = destino === "devolucao";
 
   return (
     <form action={acaoForm} key={JSON.stringify(estado.valores ?? {})} className="space-y-5" noValidate>
       {estado.mensagem && <Alerta>{estado.mensagem}</Alerta>}
       <div className="grid gap-4 sm:grid-cols-2">
         <Campo
-          rotulo={`Quantidade que sobrou (${unidade})`}
+          rotulo={devolucao ? `Quantidade devolvida (${unidade})` : `Quantidade que sobrou (${unidade})`}
           nome="quantidade"
           inputMode="decimal"
           required
@@ -57,6 +65,10 @@ export function FormularioSobra({
             <input type="radio" name="destino" value="saida" checked={destino === "saida"} onChange={() => setDestino("saida")} />
             Outra saída (uso interno, venda avulsa, perda…)
           </label>
+          <label className="flex items-center gap-2">
+            <input type="radio" name="destino" value="devolucao" checked={devolucao} onChange={() => setDestino("devolucao")} />
+            Devolvido ao fornecedor (nota de crédito)
+          </label>
         </div>
         {e("destino") && <p className="mt-1 text-sm text-red-700">{e("destino")}</p>}
       </fieldset>
@@ -77,6 +89,29 @@ export function FormularioSobra({
           <p className="text-sm text-slate-600 sm:col-span-2">
             Entra no stock ao mesmo custo e deixa de contar no custo desta obra. Pode depois ser atribuído a outra obra.
           </p>
+        ) : devolucao ? (
+          <>
+            <p className="text-sm text-slate-600 sm:col-span-2">
+              Devolvido a <strong className="font-medium text-slate-800">{fornecedor}</strong> (fornecedor da compra). Deixa de contar no
+              custo desta obra.
+            </p>
+            <Campo
+              rotulo="Nº da nota de crédito"
+              nome="documento"
+              maxLength={60}
+              defaultValue={v("documento")}
+              erros={e("documento")}
+              ajuda="Se ainda não chegou, deixe vazio e preencha depois em Devoluções."
+            />
+            <Campo
+              rotulo="Valor creditado por unidade (€, sem IVA)"
+              nome="valor_recuperado_unitario"
+              inputMode="decimal"
+              defaultValue={v("valor_recuperado_unitario", custoUnitario)}
+              erros={e("valor_recuperado_unitario")}
+              ajuda="Vem do custo da compra. Mude se o fornecedor creditar outro valor."
+            />
+          </>
         ) : (
           <Campo
             rotulo="Valor recuperado por unidade (€, opcional)"
@@ -90,7 +125,7 @@ export function FormularioSobra({
         <CampoTexto rotulo="Motivo / notas" nome="motivo" maxLength={500} defaultValue={v("motivo")} erros={e("motivo")} className="sm:col-span-2" />
       </div>
       <div className="flex gap-2">
-        <BotaoSubmeter>Registar sobra</BotaoSubmeter>
+        <BotaoSubmeter>{devolucao ? "Registar devolução" : "Registar sobra"}</BotaoSubmeter>
         <Link href={voltar} className={classeBotao("secundario")}>
           Cancelar
         </Link>

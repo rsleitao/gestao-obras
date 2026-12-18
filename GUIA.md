@@ -98,6 +98,7 @@ O **preço de compra** do artigo atualiza-se sozinho com a compra mais recente (
 Menu **Armazém**: o que está em stock, por artigo, com quantidade, custo médio e valor.
 - **Atribuir** (ou, na obra, **Material do armazém**): escolher a obra, a quantidade e o preço de venda. O material entra na obra **ao custo a que foi comprado; sai primeiro o mais antigo**. Se não houver quantidade suficiente, nada sai.
 - **Outra saída**: partido, uso interno, acerto de contagem… (com motivo). Não conta em nenhuma obra.
+- **Devolver ao fornecedor**: ver *6a. Devoluções ao fornecedor*.
 - **Últimos movimentos**: cada saída pode ser **anulada** (o material volta ao stock).
 - O material em armazém não tem preço de venda: define-se ao atribuí-lo a uma obra.
 
@@ -127,6 +128,16 @@ Quando sobra material, em **Material → Sobra** escolhe-se o destino:
 
 A sobra sai do custo desta obra. **Nunca aparece no relatório para o cliente.**
 
+### 6a. Devoluções ao fornecedor (nota de crédito)
+Material que foi para uma obra (ou para o armazém) e voltou ao fornecedor:
+- **Na obra:** tabela **Material**, link **Devolver** na linha. O fornecedor é o da compra dessa linha.
+- **No armazém:** página do artigo → **Saída do armazém → Devolver ao fornecedor**. Só sai o stock comprado a esse fornecedor (primeiro o mais antigo).
+- Indica-se a quantidade, o **nº da nota de crédito** e o **valor creditado por unidade** (por omissão, o custo da compra; mude-o se o fornecedor creditar outro valor).
+- A quantidade devolvida **deixa de contar no custo e na venda da obra**. No fundo da obra (quadro *Sobras e devoluções*) aparece o custo devolvido e o valor creditado.
+- Se a nota de crédito ainda não chegou, deixe o nº vazio: fica **Por receber**. O menu **Devoluções** mostra todas, com o filtro *Nota de crédito por receber*; abra a devolução para preencher o nº e o valor quando chegar.
+- Para corrigir a quantidade: **Anular** a devolução e registá-la de novo.
+- A página da compra mostra as devoluções dessa compra, e o relatório **Compras** mostra as notas de crédito do período e o **total líquido** (comprado − creditado).
+
 ### 7. Ver o resultado
 No topo da obra: **custo, venda, lucro e margem**. A lista de **Obras** mostra o mesmo para todas.
 
@@ -144,7 +155,7 @@ Na página da obra, linha **Exportar**:
 
 No menu **Relatórios**:
 - **Resultados por obra**: lucro e margem de várias obras, com filtros por datas, estado e cliente.
-- **Compras**: compras por período, fornecedor e obra.
+- **Compras**: compras por período, fornecedor e obra, com as notas de crédito (devoluções) do período e o total líquido.
 - **Histórico de preços**: quanto custou um artigo em cada compra e a cada fornecedor. Também está no botão *Histórico de preços* de cada artigo.
 
 ## Corrigir e apagar

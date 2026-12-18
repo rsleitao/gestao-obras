@@ -7,7 +7,7 @@ import { idValido } from "@/lib/validacao";
 import { formatarData, formatarEuro, formatarNumero, formatarPreco, hojeISO, valorDecimalInput } from "@/lib/formatos";
 import { MensagemOk } from "@/components/mensagem-ok";
 import { CabecalhoPagina, Cartao, Indicador, LinkBotao, Tabela, Td, Th, Vazio } from "@/components/ui";
-import { registarSaida } from "../acoes";
+import { registarDevolucao, registarSaida } from "../acoes";
 import { TabelaMovimentos } from "../movimentos";
 import { FormularioSaida } from "./formulario";
 
@@ -60,6 +60,17 @@ export default async function Pagina({ params, searchParams }: PageProps<"/armaz
   const valor = Math.round(lotes.reduce((s, l) => s + (l.custo_total ?? 0), 0) * 100) / 100;
   const obras = obrasR.data.map((o) => ({ valor: o.id, texto: `${o.codigo} · ${o.nome}` }));
   const obraInicial = obras.some((o) => o.valor === obraParam) ? obraParam : "";
+  // Stock por fornecedor (a devolução só pode sair dos lotes comprados a ele).
+  const porFornecedor = new Map<string, { nome: string; quantidade: number }>();
+  for (const l of lotes) {
+    if (!l.fornecedor_id) continue;
+    const g = porFornecedor.get(l.fornecedor_id) ?? { nome: l.fornecedor_nome ?? "—", quantidade: 0 };
+    g.quantidade = Math.round((g.quantidade + (l.quantidade_usada ?? 0)) * 1000) / 1000;
+    porFornecedor.set(l.fornecedor_id, g);
+  }
+  const fornecedores = [...porFornecedor.entries()]
+    .sort((x, y) => x[1].nome.localeCompare(y[1].nome, "pt"))
+    .map(([valor, g]) => ({ valor, texto: `${g.nome} (${formatarNumero(g.quantidade)} ${a.unidade} em stock)` }));
 
   return (
     <>
@@ -92,6 +103,8 @@ export default async function Pagina({ params, searchParams }: PageProps<"/armaz
             {quantidade > 0 ? (
               <FormularioSaida
                 acao={registarSaida.bind(null, a.id)}
+                acaoDevolucao={registarDevolucao.bind(null, a.id)}
+                fornecedores={fornecedores}
                 obras={obras}
                 obraInicial={obraInicial}
                 disponivel={formatarNumero(quantidade)}

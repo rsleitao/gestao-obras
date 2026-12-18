@@ -208,7 +208,13 @@ export async function relatorioObra(supabase: Cliente, f: FiltrosObra): Promise<
     quantidade: s.quantidade,
     unidade: s.artigo_unidade,
     custo: s.custo_total,
-    destino: s.para_armazem ? "Armazém" : s.destino_obra_id ? `Obra ${s.destino_obra_codigo}` : "Outra saída",
+    destino: s.para_armazem
+      ? "Armazém"
+      : s.destino_obra_id
+        ? `Obra ${s.destino_obra_codigo}`
+        : s.devolucao
+          ? `Devolução a ${s.fornecedor_nome ?? "fornecedor"}${s.documento ? ` (NC ${s.documento})` : " (NC por receber)"}`
+          : "Outra saída",
     recuperado: s.valor_recuperado_total,
     motivo: s.motivo,
   }));
@@ -233,6 +239,12 @@ export async function relatorioObra(supabase: Cliente, f: FiltrosObra): Promise<
         ? [
             { rotulo: "Outras saídas (custo)", valor: r.custo_outras_saidas, tipo: "euro" as const },
             { rotulo: "Valor recuperado", valor: r.valor_recuperado_outras_saidas, tipo: "euro" as const },
+          ]
+        : []),
+      ...((r.custo_devolucoes ?? 0) > 0
+        ? [
+            { rotulo: "Devolvido ao fornecedor (custo)", valor: r.custo_devolucoes, tipo: "euro" as const },
+            { rotulo: "Creditado", valor: r.valor_creditado_devolucoes, tipo: "euro" as const },
           ]
         : []),
     ],
@@ -277,15 +289,15 @@ export async function relatorioObra(supabase: Cliente, f: FiltrosObra): Promise<
         vazio: "Sem custos registados.",
       },
       {
-        titulo: "Sobras",
+        titulo: "Sobras e devoluções",
         colunas: [
           col("data", "Data", "data", 8),
           col("artigo", "Artigo", "texto", 34),
           col("quantidade", "Qtd.", "numero", 7),
           col("unidade", "Un.", "texto", 5),
           col("custo", "Custo", "euro", 10),
-          col("destino", "Destino", "texto", 14),
-          col("recuperado", "Recuperado", "euro", 10),
+          col("destino", "Destino", "texto", 20),
+          col("recuperado", "Recuperado / creditado", "euro", 11),
           col("motivo", "Motivo", "texto", 22),
         ],
         linhas: sobras,
@@ -295,7 +307,7 @@ export async function relatorioObra(supabase: Cliente, f: FiltrosObra): Promise<
     ],
     notas: [
       NOTA_IVA,
-      "O lucro conta só a quantidade usada na obra. As sobras para outras obras ou para o armazém passam ao mesmo custo; as outras saídas não entram no lucro.",
+      "O lucro conta só a quantidade usada na obra. As sobras para outras obras ou para o armazém passam ao mesmo custo; as devoluções ao fornecedor e as outras saídas não entram no lucro.",
       ...(semPreco > 0 ? [`Há ${semPreco} linha(s) sem preço de venda: o lucro está incompleto.`] : []),
       ...notaTruncado(truncado),
     ],
@@ -449,6 +461,27 @@ export async function relatorioCompras(supabase: Cliente, f: FiltrosCompras): Pr
   const porObra = agrupar((d) => d.obra);
   const nCompras = new Set(dados.map((d) => d.compra_id)).size;
 
+  // Devoluções ao fornecedor (notas de crédito) com data no período.
+  const devolucoesR = await buscarTodos((de, ate) => {
+    let q = supabase.from("v_sobras").select("*").eq("devolucao", true).gte("data", f.de).lte("data", f.ate);
+    if (f.fornecedor) q = q.eq("fornecedor_id", f.fornecedor);
+    if (f.obra) q = q.eq("origem_obra_id", f.obra);
+    return q.order("data").order("id").range(de, ate);
+  }, MAX_LINHAS);
+  const devolucoes = devolucoesR.linhas.map((d) => ({
+    data: d.data,
+    fornecedor: d.fornecedor_nome,
+    documento: d.documento ?? "Por receber",
+    codigo: d.artigo_codigo,
+    artigo: d.artigo_descricao,
+    origem: d.origem_armazem ? "Armazém" : `Obra ${d.origem_obra_codigo}`,
+    quantidade: d.quantidade,
+    unidade: d.artigo_unidade,
+    custo: d.custo_total,
+    creditado: d.valor_recuperado_total,
+  }));
+  const creditado = somar(devolucoes.map((d) => d.creditado));
+
   const [fornecedorNome, obraNome] = await Promise.all([
     nome(supabase, "fornecedores", f.fornecedor),
     f.obra ? supabase.from("obras").select("codigo, nome").eq("id", f.obra).maybeSingle().then((r) => (r.data ? `${r.data.codigo} · ${r.data.nome}` : "")) : "",
@@ -470,7 +503,13 @@ export async function relatorioCompras(supabase: Cliente, f: FiltrosCompras): Pr
     resumo: [
       { rotulo: "Compras", valor: nCompras, tipo: "numero" },
       { rotulo: "Linhas", valor: dados.length, tipo: "numero" },
-      { rotulo: "Total", valor: total, tipo: "euro", destaque: true },
+      ...(devolucoes.length > 0
+        ? [
+            { rotulo: "Total comprado", valor: total, tipo: "euro" as const },
+            { rotulo: "Notas de crédito", valor: -creditado, tipo: "euro" as const },
+            { rotulo: "Total líquido", valor: cent(total - creditado), tipo: "euro" as const, destaque: true },
+          ]
+        : [{ rotulo: "Total", valor: total, tipo: "euro" as const, destaque: true }]),
     ],
     seccoes: [
       {
@@ -506,8 +545,34 @@ export async function relatorioCompras(supabase: Cliente, f: FiltrosCompras): Pr
         totais: { artigo: "Total", total },
         vazio: "Sem compras no período.",
       },
+      ...(devolucoes.length > 0
+        ? [
+            {
+              titulo: "Devoluções ao fornecedor (notas de crédito)",
+              colunas: [
+                col("data", "Data", "data", 8),
+                col("fornecedor", "Fornecedor", "texto", 16),
+                col("documento", "Nota de crédito", "texto", 11),
+                col("codigo", "Código", "texto", 9),
+                col("artigo", "Artigo", "texto", 24),
+                col("origem", "Origem", "texto", 14),
+                col("quantidade", "Qtd.", "numero", 6),
+                col("unidade", "Un.", "texto", 4),
+                col("custo", "Custo", "euro", 10),
+                col("creditado", "Creditado", "euro", 10),
+              ],
+              linhas: devolucoes,
+              totais: { artigo: "Total", custo: somar(devolucoes.map((d) => d.custo)), creditado },
+              vazio: "Sem devoluções no período.",
+            },
+          ]
+        : []),
     ],
-    notas: [NOTA_IVA, ...notaTruncado(truncado)],
+    notas: [
+      NOTA_IVA,
+      ...(devolucoes.length > 0 ? ["As devoluções contam pela data da devolução; o total líquido desconta o valor creditado."] : []),
+      ...notaTruncado(truncado || devolucoesR.truncado),
+    ],
     ficheiro: nomeFicheiro("Compras", f.de, f.ate),
     paisagem: true,
   };

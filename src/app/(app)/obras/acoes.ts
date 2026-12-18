@@ -126,9 +126,10 @@ const esquemaSobra = z
   .object({
     quantidade: decimalObrigatorio(3, "A quantidade").refine((v) => v > 0, "Tem de ser maior que zero."),
     data: dataObrigatoria(),
-    destino: z.enum(["obra", "armazem", "saida"], "Escolha o destino."),
+    destino: z.enum(["obra", "armazem", "saida", "devolucao"], "Escolha o destino."),
     destino_obra_id: uuidOpcional,
     valor_recuperado_unitario: decimalOpcional(4),
+    documento: textoOpcional(60),
     motivo: textoOpcional(500),
   })
   .refine((s) => s.destino !== "obra" || s.destino_obra_id, { path: ["destino_obra_id"], message: "Escolha a obra de destino." });
@@ -142,12 +143,13 @@ export async function registarSobra(
   const { supabase } = await exigirSessao();
   if (!idValido(obraId) || !idValido(materialId)) return { mensagem: "Registo inválido." };
 
-  const valores = lerCampos(formData, ["quantidade", "data", "destino", "destino_obra_id", "valor_recuperado_unitario", "motivo"] as const);
+  const valores = lerCampos(formData, ["quantidade", "data", "destino", "destino_obra_id", "valor_recuperado_unitario", "documento", "motivo"] as const);
   const r = esquemaSobra.safeParse(valores);
   if (!r.success) return errosValidacao(r.error, valores);
 
   const paraObra = r.data.destino === "obra";
   const paraArmazem = r.data.destino === "armazem";
+  const devolucao = r.data.destino === "devolucao";
   // Só lotes desta obra (o armazém tem o seu próprio fluxo de saídas).
   const { data: lote, error: erroLote } = await supabase.from("materiais").select("id").eq("id", materialId).eq("obra_id", obraId).maybeSingle();
   if (erroLote) return { mensagem: mensagemErro(erroLote, "registar sobra"), valores };
@@ -159,14 +161,18 @@ export async function registarSobra(
     data: r.data.data,
     destino_obra_id: paraObra ? r.data.destino_obra_id : null,
     para_armazem: paraArmazem,
-    valor_recuperado_unitario: r.data.destino === "saida" ? r.data.valor_recuperado_unitario : null,
+    devolucao,
+    // Na devolução, vazio = o fornecedor credita o custo efetivo (a BD preenche).
+    valor_recuperado_unitario: r.data.destino === "saida" || devolucao ? r.data.valor_recuperado_unitario : null,
+    documento: devolucao ? r.data.documento : null,
     motivo: r.data.motivo,
   });
   if (error) return { mensagem: mensagemErro(error, "registar sobra"), valores };
 
   revalidatePath("/obras", "layout");
   revalidatePath("/armazem", "layout");
-  redirect(`/obras/${obraId}?ok=${paraArmazem ? "devolvido" : "sobra"}#sobras`);
+  revalidatePath("/devolucoes", "layout");
+  redirect(`/obras/${obraId}?ok=${paraArmazem ? "devolvido" : devolucao ? "devolucao_fornecedor" : "sobra"}#sobras`);
 }
 
 export async function anularSobra(obraId: string, sobraId: string): Promise<EstadoFormulario> {
@@ -180,6 +186,7 @@ export async function anularSobra(obraId: string, sobraId: string): Promise<Esta
   if (count === 0) return { mensagem: "Sobra não encontrada." };
   revalidatePath("/obras", "layout");
   revalidatePath("/armazem", "layout");
+  revalidatePath("/devolucoes", "layout");
   redirect(`/obras/${obraId}?ok=sobra_anulada#sobras`);
 }
 

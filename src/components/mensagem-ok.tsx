@@ -11,6 +11,8 @@ const MENSAGENS: Record<string, string> = {
   atribuido: "Material atribuído à obra, ao custo de cada lote do armazém.",
   saida: "Saída do armazém registada.",
   devolvido: "Material devolvido ao armazém.",
+  devolucao_fornecedor: "Devolução ao fornecedor registada. O material deixou de contar no custo.",
+  devolucao_guardada: "Devolução atualizada.",
   movimento_anulado: "Movimento anulado. As quantidades voltaram à origem.",
   preco: "Preço guardado. As vendas já registadas mantêm o preço com que foram feitas.",
   palavra_passe: "Palavra-passe alterada. As sessões noutros dispositivos foram terminadas.",

@@ -285,9 +285,12 @@ export default async function Pagina({ params, searchParams }: PageProps<"/obras
         </div>
 
         <div id="sobras">
-          <Cartao tom="ambar" titulo="Sobras (informação interna)">
+          <Cartao tom="ambar" titulo="Sobras e devoluções (informação interna)">
             {sobrasSaida.length === 0 && sobrasEntrada.length === 0 ? (
-              <Vazio>Sem sobras registadas. Use “Sobra” numa linha de material para registar o que não foi usado (pode voltar ao armazém).</Vazio>
+              <Vazio>
+                Sem sobras registadas. Use “Sobra” numa linha de material para registar o que não foi usado (pode voltar ao armazém) ou
+                “Devolver” para o que voltou ao fornecedor.
+              </Vazio>
             ) : (
               <div className="space-y-4">
                 {sobrasSaida.length > 0 && (
@@ -322,6 +325,15 @@ export default async function Pagina({ params, searchParams }: PageProps<"/obras
                               <Link href={`/obras/${s.destino_obra_id}`} className="text-blue-800 hover:underline">
                                 → Obra {s.destino_obra_codigo}
                               </Link>
+                            ) : s.devolucao ? (
+                              <>
+                                <Link href={`/devolucoes/${s.id}`} className="text-blue-800 hover:underline">
+                                  Devolvido a {s.fornecedor_nome}
+                                </Link>
+                                {" · "}
+                                {s.documento ? `NC ${s.documento}` : <Distintivo cor="amarelo">Nota de crédito por receber</Distintivo>}
+                                {` · creditado ${formatarEuro(s.valor_recuperado_total)}`}
+                              </>
                             ) : (
                               <>
                                 Outra saída
@@ -333,7 +345,11 @@ export default async function Pagina({ params, searchParams }: PageProps<"/obras
                           <Td direita>
                             <BotaoAnular
                               acao={anularSobra.bind(null, id, s.id!)}
-                              mensagem="Anular esta sobra? A quantidade volta a contar como usada nesta obra."
+                              mensagem={
+                                s.devolucao
+                                  ? "Anular esta devolução ao fornecedor? A quantidade volta a contar como usada nesta obra."
+                                  : "Anular esta sobra? A quantidade volta a contar como usada nesta obra."
+                              }
                             />
                           </Td>
                         </tr>
@@ -354,6 +370,12 @@ export default async function Pagina({ params, searchParams }: PageProps<"/obras
                       </span>
                     ))}
                     .
+                  </p>
+                )}
+                {n(r.custo_devolucoes) > 0 && (
+                  <p className="text-sm text-slate-600">
+                    Devolvido ao fornecedor: custo {formatarEuro(r.custo_devolucoes)}, creditado {formatarEuro(r.valor_creditado_devolucoes)}.
+                    Não entra no custo da obra.
                   </p>
                 )}
                 {n(r.custo_outras_saidas) > 0 && (

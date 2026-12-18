@@ -7,6 +7,8 @@ import { estadoInicial, type EstadoFormulario } from "@/lib/formulario";
 
 export function FormularioSaida({
   acao,
+  acaoDevolucao,
+  fornecedores,
   obras,
   obraInicial,
   disponivel,
@@ -15,6 +17,9 @@ export function FormularioSaida({
   hoje,
 }: {
   acao: (anterior: EstadoFormulario, formData: FormData) => Promise<EstadoFormulario>;
+  acaoDevolucao: (anterior: EstadoFormulario, formData: FormData) => Promise<EstadoFormulario>;
+  /** Fornecedores com stock deste artigo (a devolução só sai dos lotes comprados a eles). */
+  fornecedores: { valor: string; texto: string }[];
   obras: { valor: string; texto: string }[];
   obraInicial: string;
   disponivel: string;
@@ -22,13 +27,16 @@ export function FormularioSaida({
   precoTabela: string;
   hoje: string;
 }) {
-  const [estado, acaoForm] = useActionState(acao, estadoInicial);
+  const [estadoSaida, acaoSaida] = useActionState(acao, estadoInicial);
+  const [estadoDevolucao, acaoDev] = useActionState(acaoDevolucao, estadoInicial);
+  const [destino, setDestino] = useState(estadoDevolucao.valores ? "devolucao" : (estadoSaida.valores?.destino ?? (obras.length > 0 ? "obra" : "saida")));
+  const devolucao = destino === "devolucao";
+  const estado = devolucao ? estadoDevolucao : estadoSaida;
   const v = (c: string, d = "") => estado.valores?.[c] ?? d;
   const e = (c: string) => estado.erros?.[c];
-  const [destino, setDestino] = useState(v("destino", obras.length > 0 ? "obra" : "saida"));
 
   return (
-    <form action={acaoForm} key={JSON.stringify(estado.valores ?? {})} className="space-y-5" noValidate>
+    <form action={devolucao ? acaoDev : acaoSaida} key={JSON.stringify(estado.valores ?? {})} className="space-y-5" noValidate>
       {estado.mensagem && <Alerta>{estado.mensagem}</Alerta>}
       <fieldset>
         <legend className="text-sm font-medium text-slate-900">Destino</legend>
@@ -40,6 +48,10 @@ export function FormularioSaida({
           <label className="flex items-center gap-2">
             <input type="radio" name="destino" value="saida" checked={destino === "saida"} onChange={() => setDestino("saida")} />
             Outra saída (partido, uso interno, acerto de contagem…)
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="radio" name="destino" value="devolucao" checked={devolucao} onChange={() => setDestino("devolucao")} disabled={fornecedores.length === 0} />
+            Devolver ao fornecedor (nota de crédito)
           </label>
         </div>
         {e("destino") && <p className="mt-1 text-sm text-red-700">{e("destino")}</p>}
@@ -58,6 +70,19 @@ export function FormularioSaida({
             className="sm:col-span-2"
           />
         )}
+        {devolucao && (
+          <CampoSelecao
+            rotulo="Fornecedor"
+            nome="fornecedor_id"
+            required
+            vazio={fornecedores.length === 1 ? undefined : "— Escolha —"}
+            opcoes={fornecedores}
+            defaultValue={v("fornecedor_id", fornecedores.length === 1 ? fornecedores[0].valor : "")}
+            erros={e("fornecedor_id")}
+            ajuda="Sai só do stock comprado a este fornecedor, primeiro o mais antigo."
+            className="sm:col-span-2"
+          />
+        )}
         <Campo
           rotulo={`Quantidade (${unidade})`}
           nome="quantidade"
@@ -65,7 +90,7 @@ export function FormularioSaida({
           required
           defaultValue={v("quantidade")}
           erros={e("quantidade")}
-          ajuda={`Em armazém: ${disponivel} ${unidade}. Sai primeiro o mais antigo.`}
+          ajuda={devolucao ? undefined : `Em armazém: ${disponivel} ${unidade}. Sai primeiro o mais antigo.`}
         />
         <Campo rotulo="Data" nome="data" type="date" required defaultValue={v("data", hoje)} erros={e("data")} />
         {destino === "obra" && (
@@ -78,8 +103,28 @@ export function FormularioSaida({
             ajuda="Vem do preço de tabela. Vazio = definir mais tarde na obra."
           />
         )}
+        {devolucao && (
+          <>
+            <Campo
+              rotulo="Nº da nota de crédito"
+              nome="documento"
+              maxLength={60}
+              defaultValue={v("documento")}
+              erros={e("documento")}
+              ajuda="Se ainda não chegou, deixe vazio e preencha depois em Devoluções."
+            />
+            <Campo
+              rotulo="Valor creditado por unidade (€, sem IVA)"
+              nome="valor_recuperado_unitario"
+              inputMode="decimal"
+              defaultValue={v("valor_recuperado_unitario")}
+              erros={e("valor_recuperado_unitario")}
+              ajuda="Vazio = o custo de compra de cada lote."
+            />
+          </>
+        )}
         <CampoTexto
-          rotulo={destino === "obra" ? "Notas (opcional)" : "Motivo"}
+          rotulo={destino === "saida" ? "Motivo" : "Notas (opcional)"}
           nome="motivo"
           required={destino === "saida"}
           maxLength={500}
@@ -88,7 +133,7 @@ export function FormularioSaida({
           className="sm:col-span-2"
         />
       </div>
-      <BotaoSubmeter>{destino === "obra" ? "Atribuir à obra" : "Registar saída"}</BotaoSubmeter>
+      <BotaoSubmeter>{destino === "obra" ? "Atribuir à obra" : devolucao ? "Registar devolução" : "Registar saída"}</BotaoSubmeter>
     </form>
   );
 }

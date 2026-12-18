@@ -18,11 +18,14 @@ export default async function Pagina({ params, searchParams }: PageProps<"/compr
   if (!idValido(id)) notFound();
   const { supabase } = await exigirSessao();
 
-  const [compraR, linhasR] = await Promise.all([
+  const [compraR, linhasR, devolucoesR] = await Promise.all([
     supabase.from("v_compras").select("*").eq("id", id).maybeSingle(),
     buscarTodos((de, ate) => supabase.from("v_materiais").select("*").eq("compra_id", id).order("criado_em").order("id").range(de, ate), 1000),
+    supabase.from("v_sobras").select("*").eq("compra_id", id).eq("devolucao", true).order("data").order("id").limit(1000),
   ]);
-  if (compraR.error) throw new Error("Erro ao carregar a compra.");
+  if (compraR.error || devolucoesR.error) throw new Error("Erro ao carregar a compra.");
+  const devolucoes = devolucoesR.data ?? [];
+  const totalCreditado = Math.round(devolucoes.reduce((s, d) => s + (d.valor_recuperado_total ?? 0), 0) * 100) / 100;
   const c = compraR.data;
   if (!c) notFound();
 
@@ -86,7 +89,11 @@ export default async function Pagina({ params, searchParams }: PageProps<"/compr
           icone="euro"
           tom="ambar"
           valor={formatarEuro(c.total)}
-          detalhe={`${linhasR.linhas.length} linha(s)`}
+          detalhe={
+            totalCreditado > 0
+              ? `${linhasR.linhas.length} linha(s) · ${formatarEuro(totalCreditado)} creditado`
+              : `${linhasR.linhas.length} linha(s)`
+          }
         />
       </div>
 
@@ -167,6 +174,43 @@ export default async function Pagina({ params, searchParams }: PageProps<"/compr
           {c.fornecedor_nome ?? "este fornecedor"} usa para o artigo, se for diferente; é opcional e serve para o encontrar ao
           registar compras deste fornecedor.
         </p>
+
+        {devolucoes.length > 0 && (
+          <Cartao tom="vermelho" titulo={`Devoluções ao fornecedor · creditado ${formatarEuro(totalCreditado)}`}>
+            <Tabela>
+              <thead>
+                <tr>
+                  <Th>Data</Th>
+                  <Th>Artigo</Th>
+                  <Th>Origem</Th>
+                  <Th direita>Qtd.</Th>
+                  <Th direita>Creditado</Th>
+                  <Th>Nota de crédito</Th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {devolucoes.map((d) => (
+                  <tr key={d.id}>
+                    <Td className="whitespace-nowrap">
+                      <Link href={`/devolucoes/${d.id}`} className="font-medium text-blue-700 hover:underline">
+                        {formatarData(d.data)}
+                      </Link>
+                    </Td>
+                    <Td>
+                      {d.artigo_codigo} · {d.artigo_descricao}
+                    </Td>
+                    <Td>{d.origem_armazem ? "Armazém" : `Obra ${d.origem_obra_codigo}`}</Td>
+                    <Td direita className="whitespace-nowrap">
+                      {formatarNumero(d.quantidade)} {d.artigo_unidade}
+                    </Td>
+                    <Td direita>{formatarEuro(d.valor_recuperado_total)}</Td>
+                    <Td>{d.documento ?? <Distintivo cor="amarelo">Por receber</Distintivo>}</Td>
+                  </tr>
+                ))}
+              </tbody>
+            </Tabela>
+          </Cartao>
+        )}
 
         {c.notas && (
           <Cartao tom="cinza" titulo="Notas">

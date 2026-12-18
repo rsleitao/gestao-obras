@@ -18,7 +18,9 @@ Idioma da interface, código de domínio e mensagens: **português de Portugal**
   mais recente (trigger), editável. `preco_venda_habitual` aparece na app como "Preço de tabela".
 - Movimentos entre lotes só via tabela `sobras` (nunca direto em `materiais`): de uma obra para
   outra obra, para o armazém (`para_armazem`) ou "outra saída"; do armazém para uma obra ou outra
-  saída através de `saida_stock()` (FIFO, atómico). O lote de destino é criado automaticamente com
+  saída através de `saida_stock()` (FIFO, atómico). Devolução ao fornecedor (nota de crédito) =
+  `sobras.devolucao` (sem destino; `valor_recuperado_unitario` = creditado, `documento` = nº NC; do
+  armazém via `devolucao_stock()`, só lotes desse fornecedor). O lote de destino é criado automaticamente com
   o custo efetivo de origem. Material em armazém não tem preço de venda.
 - Importação Excel (TOC Online): `src/features/importacao/` (leitor .xlsx próprio com fflate, sem
   bibliotecas externas; análise sem gravar) + RPCs `importar_entidades` / `importar_artigos`

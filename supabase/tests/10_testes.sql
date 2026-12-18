@@ -575,6 +575,49 @@ where m.id = s.material_origem_id and m.obra_id is null and m.compra_id is not n
   and m.custo_unitario = 3 and s.destino_obra_id = '50000000-0000-0000-0000-000000000001';
 select pg_temp.igual((select quantidade from public.v_stock where artigo_id = '40000000-0000-0000-0000-0000000000a1'), 6, 'anular a atribuição devolve ao stock');
 select pg_temp.igual((select count(*) from public.v_sobras where origem_armazem), 3, 'v_sobras mostra as saídas do armazém');
+
+-- Devolução ao fornecedor (nota de crédito) a partir da obra: 3 un. do lote a 2
+insert into public.sobras (id, material_origem_id, quantidade, devolucao)
+select '80000000-0000-0000-0000-0000000000d1', id, 3, true from public.materiais
+where obra_id = '50000000-0000-0000-0000-000000000001' and artigo_id = '40000000-0000-0000-0000-0000000000a1' and custo_unitario = 2;
+select pg_temp.igual((select valor_recuperado_unitario from public.sobras where id = '80000000-0000-0000-0000-0000000000d1'), 2, 'valor creditado por omissão = custo efetivo');
+select pg_temp.igual((select count(*) from public.v_sobras where id = '80000000-0000-0000-0000-0000000000d1'
+  and fornecedor_id = '10000000-0000-0000-0000-00000000000c' and compra_id = '60000000-0000-0000-0000-0000000000a1' and documento is null),
+  1, 'devolução: fornecedor e compra de origem, nota de crédito por receber');
+select pg_temp.igual((select custo_devolucoes from public.v_obras_resumo where id = '50000000-0000-0000-0000-000000000001'), 6, 'custo devolvido na obra');
+select pg_temp.igual((select valor_creditado_devolucoes from public.v_obras_resumo where id = '50000000-0000-0000-0000-000000000001'), 6, 'valor creditado na obra');
+select pg_temp.igual((select custo_outras_saidas from public.v_obras_resumo where id = '50000000-0000-0000-0000-000000000001'), 0, 'devolução ao fornecedor não é outra saída');
+select pg_temp.igual((select custo_materiais from public.v_obras_resumo where id = '50000000-0000-0000-0000-000000000001') - (select custo_materiais from t_lucro_antes),
+  19.00, 'custo da obra desce o valor devolvido ao fornecedor (31,70 − 4 − 2,70 − 6)');
+-- A nota de crédito chega depois, com outro valor
+update public.sobras set documento = '  NC 2026/12 ', valor_recuperado_unitario = 1.5 where id = '80000000-0000-0000-0000-0000000000d1';
+select pg_temp.igual((select (documento = 'NC 2026/12')::int from public.sobras where id = '80000000-0000-0000-0000-0000000000d1'), 1, 'nº da nota de crédito sem espaços');
+select pg_temp.igual((select valor_creditado_devolucoes from public.v_obras_resumo where id = '50000000-0000-0000-0000-000000000001'), 4.50, 'valor creditado corrigido');
+select pg_temp.deve_falhar($q$update public.sobras set devolucao = false, documento = null where id = '80000000-0000-0000-0000-0000000000d1'$q$, 'mudar o tipo de uma devolução');
+select pg_temp.deve_falhar($q$update public.sobras set documento = repeat('x', 61) where id = '80000000-0000-0000-0000-0000000000d1'$q$, 'nº da nota de crédito longo');
+select pg_temp.deve_falhar(
+  $q$insert into public.sobras (material_origem_id, quantidade, devolucao, para_armazem) select id, 1, true, true from public.materiais where obra_id = '50000000-0000-0000-0000-000000000001' and artigo_id = '40000000-0000-0000-0000-0000000000a1' and custo_unitario = 2$q$,
+  'devolução com destino armazém');
+select pg_temp.deve_falhar(
+  $q$insert into public.sobras (material_origem_id, quantidade, documento) select id, 1, 'NC 1' from public.materiais where obra_id = '50000000-0000-0000-0000-000000000001' and artigo_id = '40000000-0000-0000-0000-0000000000a1' and custo_unitario = 2$q$,
+  'nota de crédito numa saída que não é devolução');
+select pg_temp.deve_falhar(
+  $q$insert into public.sobras (material_origem_id, quantidade, devolucao) select id, 6, true from public.materiais where obra_id = '50000000-0000-0000-0000-000000000001' and artigo_id = '40000000-0000-0000-0000-0000000000a1' and custo_unitario = 2$q$,
+  'devolver mais do que o disponível na obra');
+
+-- Devolução do armazém: só lotes desse fornecedor, por ordem de entrada
+select pg_temp.deve_falhar($q$select public.devolucao_stock('40000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-00000000000b', 1, null, null, null, null)$q$,
+  'devolver a um fornecedor sem stock dele');
+select pg_temp.deve_falhar($q$select public.devolucao_stock('40000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-00000000000c', 7, null, null, null, null)$q$,
+  'devolver mais do que o stock');
+select pg_temp.deve_falhar($q$select public.devolucao_stock('40000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-00000000000c', 1, null, null, -1, null)$q$,
+  'valor creditado negativo');
+select pg_temp.igual(public.devolucao_stock('40000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-00000000000c', 5, '2026-12-14', 'NC 7', null, 'Erro de encomenda'),
+  2, 'devolução do armazém usa 2 lotes (FIFO)');
+select pg_temp.igual((select quantidade from public.v_stock where artigo_id = '40000000-0000-0000-0000-0000000000a1'), 1, 'stock depois da devolução');
+select pg_temp.igual((select sum(valor_recuperado_total) from public.v_sobras where devolucao and origem_armazem and documento = 'NC 7'),
+  12.10, 'creditado ao custo de cada lote: 2 × 2 + 3 × 2,70');
+select pg_temp.igual((select sum(valor_recuperado_total) from public.v_sobras where devolucao), 16.60, 'total creditado ao fornecedor');
 reset role;
 
 -- Intruso e anónimo: nada
@@ -582,10 +625,13 @@ set role authenticated;
 do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000002","aal":"aal2","session_id":"5e550000-0000-4000-8000-000000000002"}', false); end $$;
 select pg_temp.igual((select count(*) from public.v_stock), 0, 'intruso não vê o stock');
 select pg_temp.deve_falhar($q$select public.saida_stock('40000000-0000-0000-0000-0000000000a1', null, 1, null, null, null)$q$, 'intruso tira stock');
+select pg_temp.deve_falhar($q$select public.devolucao_stock('40000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-00000000000c', 1, null, null, null, null)$q$, 'intruso devolve stock');
+select pg_temp.igual((select count(*) from public.v_sobras where devolucao), 0, 'intruso não vê devoluções');
 reset role;
 set role anon;
 select pg_temp.deve_falhar($q$select * from public.v_stock$q$, 'anon lê stock');
 select pg_temp.deve_falhar($q$select public.saida_stock(null, null, 1, null, null, null)$q$, 'anon tira stock');
+select pg_temp.deve_falhar($q$select public.devolucao_stock(null, null, 1, null, null, null, null)$q$, 'anon devolve stock');
 reset role;
 
 -- =============================================================================

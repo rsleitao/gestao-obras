@@ -213,9 +213,18 @@ export function TabelaMateriais({
                   </Td>
                   <Td direita>
                     {l.sobras < l.quantidade && (
-                      <Link href={`/obras/${obraId}/sobra/${l.id}`} className="font-medium text-blue-800 hover:underline">
-                        Sobra
-                      </Link>
+                      <span className="flex flex-col items-end gap-0.5 whitespace-nowrap">
+                        <Link href={`/obras/${obraId}/sobra/${l.id}`} className="font-medium text-blue-800 hover:underline">
+                          Sobra
+                        </Link>
+                        <Link
+                          href={`/obras/${obraId}/sobra/${l.id}?tipo=devolucao`}
+                          className="text-xs text-slate-600 hover:text-blue-800 hover:underline"
+                          title="Devolver ao fornecedor (nota de crédito)"
+                        >
+                          Devolver
+                        </Link>
+                      </span>
                     )}
                   </Td>
                 </tr>
