@@ -99,25 +99,29 @@ export async function guardarPrecos(obraId: string, _anterior: EstadoFormulario,
   const ids = formData.getAll("material_id").filter((v): v is string => typeof v === "string" && idValido(v));
   if (ids.length === 0 || ids.length > 2000) return { mensagem: "Nada para guardar." };
 
-  const precos: { id: string; preco: number | null }[] = [];
+  const linhas: { id: string; preco: number | null; parte_id: string | null }[] = [];
   const erros: Record<string, string[]> = {};
   const valores: Record<string, string> = {};
   for (const id of ids) {
     const bruto = formData.get(`preco_${id}`);
     const texto = typeof bruto === "string" ? bruto : "";
     valores[`preco_${id}`] = texto;
+    const parteBruta = formData.get(`parte_${id}`);
+    const parte = typeof parteBruta === "string" && idValido(parteBruta) ? parteBruta : null;
+    if (parte) valores[`parte_${id}`] = parte;
     const r = decimalOpcional(4).safeParse(texto);
     if (!r.success) erros[`preco_${id}`] = ["Inválido"];
-    else precos.push({ id, preco: r.data });
+    else linhas.push({ id, preco: r.data, parte_id: parte });
   }
   if (Object.keys(erros).length) return { mensagem: "Há preços inválidos.", erros, valores };
 
-  const { data, error } = await supabase.rpc("atualizar_precos_venda", { p_obra_id: obraId, p_precos: precos });
+  // A parte tem de ser desta obra (a BD também o garante).
+  const { data, error } = await supabase.rpc("atualizar_linhas_obra", { p_obra_id: obraId, p_linhas: linhas });
   if (error) return { mensagem: mensagemErro(error, "guardar preços"), valores };
 
   revalidatePath(`/obras/${obraId}`);
   revalidatePath("/obras");
-  return { mensagem: data === 0 ? "Sem alterações." : `${data} preço(s) atualizado(s).` };
+  return { mensagem: data === 0 ? "Sem alterações." : `${data} linha(s) atualizada(s).` };
 }
 
 // --- Sobras -----------------------------------------------------------------
@@ -192,7 +196,7 @@ export async function anularSobra(obraId: string, sobraId: string): Promise<Esta
 
 // --- Outros custos -----------------------------------------------------------
 
-const CAMPOS_CUSTO = ["tipo", "descricao", "data", "quantidade", "unidade", "custo_unitario", "preco_venda_unitario", "fornecedor_id", "funcionario_id", "notas"] as const;
+const CAMPOS_CUSTO = ["tipo", "descricao", "data", "quantidade", "unidade", "custo_unitario", "preco_venda_unitario", "fornecedor_id", "funcionario_id", "parte_id", "notas"] as const;
 
 const esquemaCusto = z.object({
   tipo: z.enum(Object.keys(TIPOS_CUSTO) as [keyof typeof TIPOS_CUSTO], "Tipo inválido."),
@@ -204,6 +208,8 @@ const esquemaCusto = z.object({
   preco_venda_unitario: decimalOpcional(4),
   fornecedor_id: uuidOpcional,
   funcionario_id: uuidOpcional,
+  // Vazio = Orçamento (a BD preenche e garante que a parte é desta obra).
+  parte_id: uuidOpcional,
   notas: textoOpcional(1000),
 })
   // O funcionário só se aplica à mão de obra.
@@ -222,9 +228,16 @@ export async function guardarCusto(
   const r = esquemaCusto.safeParse(valores);
   if (!r.success) return errosValidacao(r.error, valores);
 
-  const { error } = custoId
-    ? await supabase.from("obra_custos").update(r.data).eq("id", custoId).eq("obra_id", obraId)
-    : await supabase.from("obra_custos").insert({ ...r.data, obra_id: obraId });
+  // Sem parte escolhida (obra sem extras): ao editar mantém a atual; ao criar vai para o Orçamento.
+  const { parte_id, ...resto } = r.data;
+  let error;
+  if (custoId) {
+    ({ error } = await supabase.from("obra_custos").update(parte_id ? { ...resto, parte_id } : resto).eq("id", custoId).eq("obra_id", obraId));
+  } else {
+    const parte = parte_id ?? (await parteOrcamento(supabase, obraId));
+    if (!parte) return { mensagem: "Obra não encontrada.", valores };
+    ({ error } = await supabase.from("obra_custos").insert({ ...resto, parte_id: parte, obra_id: obraId }));
+  }
   if (error) return { mensagem: mensagemErro(error, "guardar custo"), valores };
 
   revalidatePath(`/obras/${obraId}`);
@@ -238,4 +251,78 @@ export async function eliminarCusto(obraId: string, custoId: string): Promise<vo
   await supabase.from("obra_custos").delete().eq("id", custoId).eq("obra_id", obraId);
   revalidatePath(`/obras/${obraId}`);
   revalidatePath("/obras");
+}
+
+// --- Partes da obra (Orçamento e extras) --------------------------------------
+
+const esquemaParte = z.object({
+  nome: textoObrigatorio(100, "O nome"),
+  cobrar: z.enum(["sim", "nao"], "Indique se é cobrado ao cliente."),
+  valor_orcamentado: decimalOpcional(2),
+  horas_previstas: decimalOpcional(2),
+  notas: textoOpcional(1000),
+});
+
+/**
+ * Cria um extra (parteId nulo) ou edita uma parte. No Orçamento só se mudam o
+ * valor orçamentado, as horas previstas e as notas.
+ */
+export async function guardarParte(
+  obraId: string,
+  parteId: string | null,
+  _anterior: EstadoFormulario,
+  formData: FormData,
+): Promise<EstadoFormulario> {
+  const { supabase } = await exigirSessao();
+  if (!idValido(obraId) || (parteId !== null && !idValido(parteId))) return { mensagem: "Registo inválido." };
+
+  let base = false;
+  if (parteId) {
+    const { data: atual, error } = await supabase.from("obra_partes").select("numero").eq("id", parteId).eq("obra_id", obraId).maybeSingle();
+    if (error) return { mensagem: mensagemErro(error, "guardar a parte") };
+    if (!atual) return { mensagem: "Parte não encontrada." };
+    base = atual.numero === 0;
+  }
+
+  const valores = lerCampos(formData, ["nome", "cobrar", "valor_orcamentado", "horas_previstas", "notas"] as const);
+  if (base) Object.assign(valores, { nome: "Orçamento", cobrar: "sim" });
+  const r = esquemaParte.safeParse(valores);
+  if (!r.success) return errosValidacao(r.error, valores);
+
+  const dados = {
+    valor_orcamentado: r.data.valor_orcamentado,
+    horas_previstas: r.data.horas_previstas,
+    notas: r.data.notas,
+    ...(base ? {} : { nome: r.data.nome, cobrar: r.data.cobrar === "sim" }),
+  };
+  const { error } = parteId
+    ? await supabase.from("obra_partes").update(dados).eq("id", parteId).eq("obra_id", obraId)
+    : await supabase.from("obra_partes").insert({ ...dados, obra_id: obraId, nome: r.data.nome });
+  if (error) {
+    if (error.code === "23505") return { mensagem: "Já existe uma parte com esse nome nesta obra.", erros: { nome: ["Nome repetido."] }, valores };
+    return { mensagem: mensagemErro(error, "guardar a parte"), valores };
+  }
+
+  revalidatePath("/obras", "layout");
+  revalidatePath("/mao-de-obra", "layout");
+  redirect(`/obras/${obraId}?ok=${parteId ? "guardado" : "extra_criado"}#partes`);
+}
+
+export async function eliminarParte(obraId: string, parteId: string): Promise<EstadoFormulario> {
+  const { supabase } = await exigirSessao();
+  if (!idValido(obraId) || !idValido(parteId)) return { mensagem: "Registo inválido." };
+  const { error, count } = await supabase.from("obra_partes").delete({ count: "exact" }).eq("id", parteId).eq("obra_id", obraId).gt("numero", 0);
+  if (error) {
+    if (error.code === "23503") return { mensagem: "Este extra tem material ou custos. Passe-os para outra parte antes de o apagar." };
+    return { mensagem: mensagemErro(error, "apagar o extra") };
+  }
+  if (count === 0) return { mensagem: "Extra não encontrado." };
+  revalidatePath("/obras", "layout");
+  redirect(`/obras/${obraId}?ok=extra_apagado#partes`);
+}
+
+/** Id do Orçamento (parte base) de uma obra. */
+async function parteOrcamento(supabase: Awaited<ReturnType<typeof exigirSessao>>["supabase"], obraId: string): Promise<string | null> {
+  const { data } = await supabase.from("obra_partes").select("id").eq("obra_id", obraId).eq("numero", 0).maybeSingle();
+  return data?.id ?? null;
 }

@@ -760,6 +760,110 @@ select pg_temp.deve_falhar($q$update auth.users set email = 'x'$q$, 'backup_leit
 select pg_temp.deve_falhar($q$select public.registar_compra(null, null, null, null, '[]'::jsonb)$q$, 'backup_leitura regista compra');
 reset role;
 -- =============================================================================
+-- Partes da obra (orçamento e extras) e mão de obra
+-- =============================================================================
+set role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","aal":"aal2","session_id":"5e550000-0000-4000-8000-000000000001"}', false); end $$;
+select pg_temp.igual((select count(*) from public.obras o where not exists (select 1 from public.obra_partes p where p.obra_id = o.id and p.numero = 0)),
+  0, 'todas as obras têm Orçamento');
+insert into public.obras (id, nome, cliente_id, data_inicio) values
+  ('50000000-0000-0000-0000-0000000000e1', 'Obra com extras', '20000000-0000-0000-0000-000000000001', '2026-12-01'),
+  ('50000000-0000-0000-0000-0000000000e2', 'Outra obra', '20000000-0000-0000-0000-000000000001', '2026-12-01');
+select pg_temp.igual((select count(*) from public.obra_partes where obra_id = '50000000-0000-0000-0000-0000000000e1' and numero = 0 and nome = 'Orçamento' and cobrar),
+  1, 'obra nova recebe o Orçamento');
+insert into public.obra_partes (id, obra_id, nome, horas_previstas, valor_orcamentado) values
+  ('90000000-0000-0000-0000-0000000000e1', '50000000-0000-0000-0000-0000000000e1', '  Instalação de AC ', 10, 500);
+insert into public.obra_partes (id, obra_id, nome, cobrar) values
+  ('90000000-0000-0000-0000-0000000000e2', '50000000-0000-0000-0000-0000000000e1', 'Ligação pedida em obra', false);
+select pg_temp.igual((select numero from public.obra_partes where id = '90000000-0000-0000-0000-0000000000e1'), 1, 'Extra 1');
+select pg_temp.igual((select numero from public.obra_partes where id = '90000000-0000-0000-0000-0000000000e2'), 2, 'Extra 2');
+select pg_temp.igual((select (nome = 'Instalação de AC')::int from public.obra_partes where id = '90000000-0000-0000-0000-0000000000e1'), 1, 'nome do extra sem espaços');
+select pg_temp.deve_falhar($q$insert into public.obra_partes (obra_id, nome) values ('50000000-0000-0000-0000-0000000000e1', 'INSTALAÇÃO DE AC')$q$, 'extra com nome repetido');
+select pg_temp.deve_falhar($q$update public.obra_partes set cobrar = false where obra_id = '50000000-0000-0000-0000-0000000000e1' and numero = 0$q$, 'Orçamento não cobrado');
+select pg_temp.deve_falhar($q$update public.obra_partes set nome = 'Base' where obra_id = '50000000-0000-0000-0000-0000000000e1' and numero = 0$q$, 'mudar o nome do Orçamento');
+select pg_temp.deve_falhar($q$delete from public.obra_partes where obra_id = '50000000-0000-0000-0000-0000000000e1' and numero = 0$q$, 'apagar o Orçamento');
+select pg_temp.deve_falhar($q$update public.obra_partes set numero = 7 where id = '90000000-0000-0000-0000-0000000000e1'$q$, 'mudar o número do extra');
+select pg_temp.deve_falhar($q$update public.obra_partes set obra_id = '50000000-0000-0000-0000-0000000000e2' where id = '90000000-0000-0000-0000-0000000000e1'$q$, 'mudar o extra de obra');
+
+-- Material: sem parte = Orçamento; parte de outra obra recusada
+insert into public.compras (id, fornecedor_id, data, documento) values
+  ('60000000-0000-0000-0000-0000000000e1', '10000000-0000-0000-0000-00000000000c', '2026-12-02', 'EXT-1');
+insert into public.materiais (id, obra_id, artigo_id, compra_id, quantidade, custo_unitario, preco_venda_unitario) values
+  ('70000000-0000-0000-0000-0000000000e1', '50000000-0000-0000-0000-0000000000e1', '40000000-0000-0000-0000-0000000000a1', '60000000-0000-0000-0000-0000000000e1', 10, 2, 3);
+insert into public.materiais (id, obra_id, artigo_id, compra_id, quantidade, custo_unitario, preco_venda_unitario, parte_id) values
+  ('70000000-0000-0000-0000-0000000000e2', '50000000-0000-0000-0000-0000000000e1', '40000000-0000-0000-0000-0000000000a1', '60000000-0000-0000-0000-0000000000e1', 4, 5, 8, '90000000-0000-0000-0000-0000000000e1'),
+  ('70000000-0000-0000-0000-0000000000e3', '50000000-0000-0000-0000-0000000000e1', '40000000-0000-0000-0000-0000000000a1', '60000000-0000-0000-0000-0000000000e1', 2, 10, null, '90000000-0000-0000-0000-0000000000e2');
+insert into public.materiais (id, obra_id, artigo_id, compra_id, quantidade, custo_unitario) values
+  ('70000000-0000-0000-0000-0000000000e4', null, '40000000-0000-0000-0000-0000000000a1', '60000000-0000-0000-0000-0000000000e1', 1, 1);
+select pg_temp.igual((select count(*) from public.materiais m join public.obra_partes p on p.id = m.parte_id where m.id = '70000000-0000-0000-0000-0000000000e1' and p.numero = 0),
+  1, 'material sem parte vai para o Orçamento');
+select pg_temp.igual((select count(*) from public.materiais where id = '70000000-0000-0000-0000-0000000000e4' and parte_id is null), 1, 'material em armazém sem parte');
+select pg_temp.deve_falhar(
+  $q$insert into public.materiais (obra_id, artigo_id, compra_id, quantidade, custo_unitario, parte_id) values ('50000000-0000-0000-0000-0000000000e2', '40000000-0000-0000-0000-0000000000a1', '60000000-0000-0000-0000-0000000000e1', 1, 1, '90000000-0000-0000-0000-0000000000e1')$q$,
+  'parte de outra obra');
+
+-- Custos: mão de obra em horas e em dias
+insert into public.funcionarios (id, nome, custo_hora, preco_hora) values ('a0000000-0000-0000-0000-0000000000e1', 'Rui Teste', 10, 20);
+insert into public.obra_custos (obra_id, tipo, descricao, data, quantidade, unidade, custo_unitario, preco_venda_unitario, funcionario_id, parte_id) values
+  ('50000000-0000-0000-0000-0000000000e1', 'mao_obra', 'Mão de obra', '2026-12-03', 8, 'h', 10, 20, 'a0000000-0000-0000-0000-0000000000e1', '90000000-0000-0000-0000-0000000000e1'),
+  ('50000000-0000-0000-0000-0000000000e1', 'mao_obra', 'Mão de obra', '2026-12-04', 2, 'h', 10, 20, 'a0000000-0000-0000-0000-0000000000e1', '90000000-0000-0000-0000-0000000000e2');
+insert into public.obra_custos (obra_id, tipo, descricao, data, quantidade, unidade, custo_unitario, preco_venda_unitario) values
+  ('50000000-0000-0000-0000-0000000000e1', 'mao_obra', 'Equipa', '2026-12-05', 1, 'dia', 80, null);
+select pg_temp.igual((select horas from public.v_obra_custos where obra_id = '50000000-0000-0000-0000-0000000000e1' and unidade = 'dia'), 8, '1 dia = 8 h');
+select pg_temp.igual((select count(*) from public.v_obra_custos where obra_id = '50000000-0000-0000-0000-0000000000e1' and unidade = 'dia' and parte_numero = 0),
+  1, 'custo sem parte vai para o Orçamento');
+select pg_temp.igual((select count(*) from public.v_obra_custos where funcionario_nome = 'Rui Teste'), 2, 'mão de obra por funcionário');
+
+-- Resumo por parte: extra não cobrado tem venda 0 mas o custo conta
+select pg_temp.igual((select custo_total from public.v_obra_partes where id = '90000000-0000-0000-0000-0000000000e1'), 100, 'Extra 1: custo 4 × 5 + 8 h × 10');
+select pg_temp.igual((select venda_total from public.v_obra_partes where id = '90000000-0000-0000-0000-0000000000e1'), 192, 'Extra 1: venda 4 × 8 + 8 h × 20');
+select pg_temp.igual((select horas from public.v_obra_partes where id = '90000000-0000-0000-0000-0000000000e1'), 8, 'Extra 1: horas reais');
+select pg_temp.igual((select venda_total from public.v_obra_partes where id = '90000000-0000-0000-0000-0000000000e2'), 0, 'extra não cobrado: venda 0');
+select pg_temp.igual((select custo_total from public.v_obra_partes where id = '90000000-0000-0000-0000-0000000000e2'), 40, 'extra não cobrado: custo 2 × 10 + 2 h × 10');
+select pg_temp.igual((select venda_sem_oferta from public.v_obra_partes where id = '90000000-0000-0000-0000-0000000000e2'), 40, 'extra não cobrado: valor que se cobraria (2 h × 20)');
+select pg_temp.igual((select venda_total from public.v_materiais where id = '70000000-0000-0000-0000-0000000000e3'), 0, 'material de extra não cobrado sem venda');
+select pg_temp.igual((select extras from public.v_obras_resumo where id = '50000000-0000-0000-0000-0000000000e1'), 2, 'nº de extras na obra');
+select pg_temp.igual((select custo_extras_nao_cobrados from public.v_obras_resumo where id = '50000000-0000-0000-0000-0000000000e1'), 40, 'custo dos extras não cobrados');
+select pg_temp.igual((select custo_total from public.v_obras_resumo where id = '50000000-0000-0000-0000-0000000000e1'), 240, 'custo total da obra: 20 + 100 + 40 + 80');
+select pg_temp.igual((select venda_total from public.v_obras_resumo where id = '50000000-0000-0000-0000-0000000000e1'), 222, 'venda total da obra: 30 + 192');
+select pg_temp.igual((select linhas_sem_preco from public.v_obras_resumo where id = '50000000-0000-0000-0000-0000000000e1'), 1, 'sem preço só conta partes cobradas');
+
+-- Mudar linhas de parte e preço de uma vez
+select pg_temp.igual(public.atualizar_linhas_obra('50000000-0000-0000-0000-0000000000e1',
+  '[{"id":"70000000-0000-0000-0000-0000000000e1","preco":3.5,"parte_id":"90000000-0000-0000-0000-0000000000e1"},{"id":"70000000-0000-0000-0000-0000000000e4","preco":9}]'::jsonb),
+  1, 'atualiza só linhas da obra');
+select pg_temp.igual((select count(*) from public.materiais where id = '70000000-0000-0000-0000-0000000000e1' and parte_id = '90000000-0000-0000-0000-0000000000e1' and preco_venda_unitario = 3.5),
+  1, 'linha passa para o extra com o novo preço');
+select pg_temp.igual(public.atualizar_linhas_obra('50000000-0000-0000-0000-0000000000e2', '[{"id":"70000000-0000-0000-0000-0000000000e1","preco":1}]'::jsonb),
+  0, 'não mexe em linhas de outra obra');
+-- Mudar a linha de obra repõe a parte para o Orçamento da nova obra
+update public.materiais set obra_id = '50000000-0000-0000-0000-0000000000e2' where id = '70000000-0000-0000-0000-0000000000e2';
+select pg_temp.igual((select count(*) from public.materiais m join public.obra_partes p on p.id = m.parte_id where m.id = '70000000-0000-0000-0000-0000000000e2' and p.obra_id = '50000000-0000-0000-0000-0000000000e2' and p.numero = 0),
+  1, 'linha mudada de obra vai para o Orçamento dessa obra');
+select pg_temp.deve_falhar($q$delete from public.obra_partes where id = '90000000-0000-0000-0000-0000000000e2'$q$, 'apagar extra com lançamentos');
+insert into public.obra_partes (id, obra_id, nome) values ('90000000-0000-0000-0000-0000000000e3', '50000000-0000-0000-0000-0000000000e1', 'Vazio');
+delete from public.obra_partes where id = '90000000-0000-0000-0000-0000000000e3';
+select pg_temp.igual((select count(*) from public.obra_partes where id = '90000000-0000-0000-0000-0000000000e3'), 0, 'apagar extra vazio');
+-- Obra vazia apagada leva as partes
+insert into public.obras (id, nome, cliente_id) values ('50000000-0000-0000-0000-0000000000e3', 'Obra a apagar', '20000000-0000-0000-0000-000000000001');
+insert into public.obra_partes (obra_id, nome) values ('50000000-0000-0000-0000-0000000000e3', 'Extra');
+delete from public.obras where id = '50000000-0000-0000-0000-0000000000e3';
+select pg_temp.igual((select count(*) from public.obra_partes where obra_id = '50000000-0000-0000-0000-0000000000e3'), 0, 'apagar obra apaga as partes');
+reset role;
+
+set role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000002","aal":"aal2","session_id":"5e550000-0000-4000-8000-000000000002"}', false); end $$;
+select pg_temp.igual((select count(*) from public.obra_partes), 0, 'intruso não vê partes');
+select pg_temp.igual((select count(*) from public.v_obra_custos), 0, 'intruso não vê custos');
+select pg_temp.deve_falhar($q$insert into public.obra_partes (obra_id, nome) values ('50000000-0000-0000-0000-0000000000e1', 'X')$q$, 'intruso cria extra');
+select pg_temp.deve_falhar($q$select public.atualizar_linhas_obra('50000000-0000-0000-0000-0000000000e1', '[]'::jsonb)$q$, 'intruso atualiza linhas');
+reset role;
+set role anon;
+select pg_temp.deve_falhar($q$select * from public.obra_partes$q$, 'anon lê partes');
+select pg_temp.deve_falhar($q$select * from public.v_obra_partes$q$, 'anon lê resumo por parte');
+select pg_temp.deve_falhar($q$select public.atualizar_linhas_obra(null, '[]'::jsonb)$q$, 'anon atualiza linhas');
+reset role;
+-- =============================================================================
 -- Convites e gestão de utilizadores
 -- =============================================================================
 grant insert, select, update on auth.users to supabase_auth_admin;

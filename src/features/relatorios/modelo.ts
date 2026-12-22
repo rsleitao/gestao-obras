@@ -13,6 +13,8 @@ export type Coluna = {
   tipo: TipoValor;
   /** Peso relativo da largura (PDF) e largura aproximada em caracteres (Excel). */
   largura: number;
+  /** Células sem valor ficam em branco em vez de "—" (ex.: grelhas de dias). */
+  vazioEmBranco?: boolean;
 };
 
 export type Seccao = {
@@ -53,6 +55,10 @@ export function formatarValor(v: Valor, tipo: TipoValor): string {
       return String(v);
   }
 }
+
+/** Valor de uma célula de tabela, respeitando as opções da coluna. */
+export const formatarCelula = (v: Valor | undefined, c: Coluna) =>
+  v == null && c.vazioEmBranco ? "" : formatarValor(v ?? null, c.tipo);
 
 export const alinhaDireita = (tipo: TipoValor) => tipo !== "texto" && tipo !== "data";
 

@@ -1,6 +1,6 @@
 import "server-only";
 import { Document, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
-import { alinhaDireita, formatarValor, type Relatorio, type Seccao } from "./modelo";
+import { alinhaDireita, formatarCelula, formatarValor, type Relatorio, type Seccao } from "./modelo";
 
 const cinza = "#475569";
 
@@ -56,7 +56,7 @@ function Tabela({ seccao }: { seccao: Seccao }) {
             <View key={i} style={s.linha} wrap={false}>
               {seccao.colunas.map((c) => (
                 <Text key={c.chave} style={[s.celula, { width: largura(c.largura) }, alinhaDireita(c.tipo) ? s.direita : {}]}>
-                  {txt(formatarValor(l[c.chave] ?? null, c.tipo))}
+                  {txt(formatarCelula(l[c.chave], c))}
                 </Text>
               ))}
             </View>

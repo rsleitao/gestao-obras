@@ -85,6 +85,15 @@ O estado da obra pode ser **Orçamento**, **Em curso**, **Concluída** ou **Canc
 
 O **concelho** é obrigatório (por agora, os 24 concelhos do distrito de Viseu): é o que coloca a obra no mapa do Início e permite filtrar a lista de **Obras** por concelho. A *localidade* continua livre (ex.: Guardão, que fica no concelho de Tondela).
 
+### 2a. Orçamento e extras
+Cada obra começa com uma parte, o **Orçamento**. Trabalho fora do orçamento (ex.: *instalação de AC*, uma ligação pedida em obra) regista-se como **extra**: na obra, quadro **Orçamento e extras → + Novo extra**.
+- **Nome** e **cobrado ao cliente: Sim/Não**. Um extra **não cobrado** (oferta) conta no custo e no lucro da obra, mas a venda fica a 0. O quadro mostra quanto valeria (*0 € (valeria …)*).
+- **Valor orçamentado** e **horas previstas** (opcionais, também no Orçamento): para comparar com o real. As horas acima do previsto aparecem a vermelho.
+- Depois de criar extras, o material (coluna **Parte**, guardar com **Guardar preços e partes**) e os custos (campo **Parte da obra**) escolhem a que parte pertencem. Por omissão vão para o Orçamento.
+- O quadro mostra, por parte, o custo, a venda, o lucro e as horas. No relatório interno há a secção *Orçamento e extras*.
+- Na **Discriminação para o cliente** cada parte aparece em separado. Os extras não cobrados aparecem **ao custo**, assinalados como não cobrados, e **não entram no total a pagar**: assim o cliente vê o que foi oferecido.
+- Um extra só se apaga sem material nem custos (passe-os antes para outra parte). O Orçamento não se apaga nem muda de nome.
+
 ### 3. Registar compras
 **Compras → Nova compra**, com os dados da fatura ou guia:
 - Fornecedor, data e nº do documento.
@@ -103,7 +112,7 @@ Menu **Armazém**: o que está em stock, por artigo, com quantidade, custo médi
 - O material em armazém não tem preço de venda: define-se ao atribuí-lo a uma obra.
 
 ### 4. Definir os preços de venda
-Na página da obra, tabela **Material**: preencher a coluna **Venda un.** e carregar em **Guardar preços de venda** (guarda tudo de uma vez).
+Na página da obra, tabela **Material**: preencher a coluna **Venda un.** e carregar em **Guardar preços de venda** (guarda tudo de uma vez; com extras, o botão chama-se **Guardar preços e partes**).
 - **Filtrar por fornecedor:** as caixas **Fornecedores** por cima da tabela mostram só o material dos fornecedores escolhidos (a caixa **Todos** fica a meio quando só alguns estão escolhidos). Com um filtro ativo aparece o total das linhas visíveis e a **Lista de material** (PDF/Excel) só desses fornecedores.
 - As linhas **a amarelo** ainda não têm preço. Enquanto existirem, o lucro da obra está incompleto.
 
@@ -119,6 +128,12 @@ Cada artigo guarda um **preço de tabela** (preço de venda, sem IVA). Ao regist
 
 ### 5. Mão de obra, deslocações e subempreitadas
 Na página da obra, quadro **Mão de obra, deslocações e outros → + Adicionar**: escolher o tipo, a quantidade (ex.: horas ou km), o custo e o preço cobrado ao cliente. Na **mão de obra**, ao escolher o **funcionário** a descrição, a unidade (hora) e os valores por hora dele são preenchidos automaticamente; ficam guardados no lançamento, por isso mudar mais tarde os valores do funcionário não altera obras passadas.
+
+#### Registar horas do dia e consultar por funcionário
+- **Mão de obra → Registar horas** (ou, na obra, **Registar horas do dia**): escolhe-se o dia e uma linha por funcionário com a obra, a parte (Orçamento ou extra) e as horas. **+ Todos os funcionários** acrescenta uma linha para cada um. Grava tudo de uma vez (se uma linha tiver erro, nada é gravado). O custo e o preço por hora vêm da ficha do funcionário, que tem de ter o **custo por hora** preenchido. Por baixo vê-se o que já está registado nesse dia.
+- **Mão de obra** (menu): escolhe-se o **mês** (e, se quiser, um funcionário ou uma obra). Mostra uma grelha **funcionário × dia** com as horas, os totais por funcionário e por obra e todos os lançamentos (com *Editar*). Lançamentos em dias contam 8 h por dia.
+- O quadro **A verificar** assinala os **dias úteis (seg. a sex.) já passados sem horas** de cada funcionário ativo e os dias com **mais de 10 h**. Os feriados, férias e faltas não são conhecidos pela aplicação: confirme caso a caso.
+- **Exportar PDF / Excel** com o resumo, a grelha, os totais por obra e os lançamentos (também em **Relatórios → Mão de obra**).
 
 ### 6. Sobras (informação interna)
 Quando sobra material, em **Material → Sobra** escolhe-se o destino:
@@ -156,6 +171,7 @@ Na página da obra, linha **Exportar**:
 No menu **Relatórios**:
 - **Resultados por obra**: lucro e margem de várias obras, com filtros por datas, estado e cliente.
 - **Compras**: compras por período, fornecedor e obra, com as notas de crédito (devoluções) do período e o total líquido.
+- **Mão de obra**: horas por funcionário e por dia num mês (ver *Registar horas do dia e consultar por funcionário*).
 - **Histórico de preços**: quanto custou um artigo em cada compra e a cada fornecedor. Também está no botão *Histórico de preços* de cada artigo.
 
 ## Corrigir e apagar

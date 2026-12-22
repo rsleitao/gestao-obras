@@ -406,6 +406,7 @@ export type Database = {
           notas: string | null;
           criado_em: string;
           atualizado_em: string;
+          parte_id: string | null;
         };
         Insert: {
           id?: string;
@@ -421,6 +422,7 @@ export type Database = {
           notas?: string | null;
           criado_em?: string;
           atualizado_em?: string;
+          parte_id?: string | null;
         };
         Update: {
           id?: string;
@@ -436,6 +438,7 @@ export type Database = {
           notas?: string | null;
           criado_em?: string;
           atualizado_em?: string;
+          parte_id?: string | null;
         };
         Relationships: [];
       };
@@ -455,6 +458,7 @@ export type Database = {
           criado_em: string;
           atualizado_em: string;
           funcionario_id: string | null;
+          parte_id: string;
         };
         Insert: {
           id?: string;
@@ -471,6 +475,7 @@ export type Database = {
           criado_em?: string;
           atualizado_em?: string;
           funcionario_id?: string | null;
+          parte_id: string;
         };
         Update: {
           id?: string;
@@ -487,6 +492,46 @@ export type Database = {
           criado_em?: string;
           atualizado_em?: string;
           funcionario_id?: string | null;
+          parte_id?: string;
+        };
+        Relationships: [];
+      };
+      obra_partes: {
+        Row: {
+          id: string;
+          obra_id: string;
+          numero: number;
+          nome: string;
+          cobrar: boolean;
+          valor_orcamentado: number | null;
+          horas_previstas: number | null;
+          notas: string | null;
+          criado_em: string;
+          atualizado_em: string;
+        };
+        Insert: {
+          id?: string;
+          obra_id: string;
+          numero?: number;
+          nome: string;
+          cobrar?: boolean;
+          valor_orcamentado?: number | null;
+          horas_previstas?: number | null;
+          notas?: string | null;
+          criado_em?: string;
+          atualizado_em?: string;
+        };
+        Update: {
+          id?: string;
+          obra_id?: string;
+          numero?: number;
+          nome?: string;
+          cobrar?: boolean;
+          valor_orcamentado?: number | null;
+          horas_previstas?: number | null;
+          notas?: string | null;
+          criado_em?: string;
+          atualizado_em?: string;
         };
         Relationships: [];
       };
@@ -654,6 +699,61 @@ export type Database = {
           atualizado_em: string | null;
           em_armazem: boolean | null;
           origem_armazem: boolean | null;
+          parte_id: string | null;
+          parte_numero: number | null;
+          parte_nome: string | null;
+          parte_cobrada: boolean | null;
+        };
+        Relationships: [];
+      };
+      v_obra_custos: {
+        Row: {
+          id: string | null;
+          obra_id: string | null;
+          obra_codigo: string | null;
+          obra_nome: string | null;
+          parte_id: string | null;
+          parte_numero: number | null;
+          parte_nome: string | null;
+          parte_cobrada: boolean | null;
+          tipo: Database["public"]["Enums"]["custo_tipo"] | null;
+          descricao: string | null;
+          data: string | null;
+          quantidade: number | null;
+          unidade: string | null;
+          custo_unitario: number | null;
+          preco_venda_unitario: number | null;
+          custo_total: number | null;
+          venda_total: number | null;
+          horas: number | null;
+          fornecedor_id: string | null;
+          funcionario_id: string | null;
+          funcionario_nome: string | null;
+          notas: string | null;
+          criado_em: string | null;
+          atualizado_em: string | null;
+        };
+        Relationships: [];
+      };
+      v_obra_partes: {
+        Row: {
+          id: string | null;
+          obra_id: string | null;
+          numero: number | null;
+          nome: string | null;
+          extra: boolean | null;
+          cobrar: boolean | null;
+          valor_orcamentado: number | null;
+          horas_previstas: number | null;
+          notas: string | null;
+          custo_materiais: number | null;
+          custo_outros: number | null;
+          custo_total: number | null;
+          venda_total: number | null;
+          lucro: number | null;
+          venda_sem_oferta: number | null;
+          horas: number | null;
+          custo_mao_obra: number | null;
         };
         Relationships: [];
       };
@@ -683,6 +783,8 @@ export type Database = {
           concelho_nome: string | null;
           custo_devolucoes: number | null;
           valor_creditado_devolucoes: number | null;
+          extras: number | null;
+          custo_extras_nao_cobrados: number | null;
         };
         Relationships: [];
       };
@@ -742,6 +844,10 @@ export type Database = {
       };
     };
     Functions: {
+      atualizar_linhas_obra: {
+        Args: { p_obra_id: string | null; p_linhas: Json | null };
+        Returns: number;
+      };
       atualizar_precos_venda: {
         Args: { p_obra_id: string | null; p_precos: Json | null };
         Returns: number;

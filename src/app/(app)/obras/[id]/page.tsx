@@ -12,6 +12,7 @@ import {
   formatarNumero,
   formatarPercentagem,
   formatarPreco,
+  nomeParte,
 } from "@/lib/formatos";
 import { MensagemOk } from "@/components/mensagem-ok";
 import { BotaoConfirmar } from "@/components/botoes-formulario";
@@ -31,14 +32,15 @@ export default async function Pagina({ params, searchParams }: PageProps<"/obras
   if (!idValido(id)) notFound();
   const { supabase } = await exigirSessao();
 
-  const [resumoR, obraR, materiaisR, custosR, sobrasR] = await Promise.all([
+  const [resumoR, obraR, materiaisR, custosR, sobrasR, partesR] = await Promise.all([
     supabase.from("v_obras_resumo").select("*").eq("id", id).maybeSingle(),
     supabase.from("obras").select("morada, localidade, notas").eq("id", id).maybeSingle(),
     buscarTodos((de, ate) => supabase.from("v_materiais").select("*").eq("obra_id", id).order("criado_em").order("id").range(de, ate), 20000),
-    buscarTodos((de, ate) => supabase.from("obra_custos").select("*").eq("obra_id", id).order("data").order("id").range(de, ate), 20000),
+    buscarTodos((de, ate) => supabase.from("v_obra_custos").select("*").eq("obra_id", id).order("data").order("id").range(de, ate), 20000),
     supabase.from("v_sobras").select("*").or(`origem_obra_id.eq.${id},destino_obra_id.eq.${id}`).order("data"),
+    supabase.from("v_obra_partes").select("*").eq("obra_id", id).order("numero"),
   ]);
-  if (resumoR.error || obraR.error || sobrasR.error) {
+  if (resumoR.error || obraR.error || sobrasR.error || partesR.error) {
     throw new Error("Erro ao carregar a obra.");
   }
   const r = resumoR.data;
@@ -74,7 +76,12 @@ export default async function Pagina({ params, searchParams }: PageProps<"/obras
     transferido: m.origem_material_id != null,
     fornecedorId: m.fornecedor_id,
     fornecedorNome: m.fornecedor_nome ?? "—",
+    parteId: m.parte_id,
+    parteCobrada: m.parte_cobrada !== false,
   }));
+  const partes = partesR.data;
+  const comExtras = partes.length > 1;
+  const opcoesPartes = partes.map((p) => ({ valor: p.id!, texto: nomeParte(p.numero, p.nome) + (p.cobrar ? "" : " (não cobrado)") }));
 
   const custos = custosR.linhas;
   const idsFornecedores = [...new Set(custos.map((c) => c.fornecedor_id).filter((v): v is string => v != null))];
@@ -198,6 +205,84 @@ export default async function Pagina({ params, searchParams }: PageProps<"/obras
       )}
 
       <div className="space-y-6">
+        <div id="partes">
+          <Cartao
+            tom="violeta"
+            titulo={comExtras ? `Orçamento e extras (${partes.length - 1})` : "Orçamento e extras"}
+            acoes={
+              !r.arquivado && (
+                <Link href={`/obras/${id}/partes/nova`} className="text-sm font-medium text-blue-800 hover:underline">
+                  + Novo extra
+                </Link>
+              )
+            }
+          >
+            {!comExtras && !partes[0]?.valor_orcamentado && !partes[0]?.horas_previstas ? (
+              <p className="text-sm text-slate-600">
+                Tudo está no <strong className="font-medium text-slate-800">Orçamento</strong>. Use <strong className="font-medium text-slate-800">+ Novo extra</strong>{" "}
+                para trabalho fora do orçamento (ex.: instalação de AC), cobrado ou não, e veja o custo e o lucro de cada parte.{" "}
+                {partes[0] && (
+                  <Link href={`/obras/${id}/partes/${partes[0].id}`} className="text-blue-800 hover:underline">
+                    Indicar valor orçamentado e horas previstas
+                  </Link>
+                )}
+              </p>
+            ) : (
+              <Tabela>
+                <thead>
+                  <tr>
+                    <Th>Parte</Th>
+                    <Th direita>Orçamentado</Th>
+                    <Th direita>Custo</Th>
+                    <Th direita>Venda</Th>
+                    <Th direita>Lucro</Th>
+                    <Th direita>Horas (real / previsto)</Th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {partes.map((p) => {
+                    const horasExcedidas = p.horas_previstas != null && n(p.horas) > p.horas_previstas;
+                    return (
+                      <tr key={p.id}>
+                        <Td>
+                          <Link href={`/obras/${id}/partes/${p.id}`} className="font-medium text-blue-800 hover:underline">
+                            {nomeParte(p.numero, p.nome)}
+                          </Link>{" "}
+                          {!p.cobrar && <Distintivo cor="amarelo">Não cobrado</Distintivo>}
+                          {p.notas && <span className="block text-slate-500">{p.notas}</span>}
+                        </Td>
+                        <Td direita>{p.valor_orcamentado == null ? "—" : formatarEuro(p.valor_orcamentado)}</Td>
+                        <Td direita>{formatarEuro(p.custo_total)}</Td>
+                        <Td direita>
+                          {p.cobrar ? (
+                            formatarEuro(p.venda_total)
+                          ) : (
+                            <span className="text-slate-500" title="Valor que seria cobrado aos preços de venda indicados">
+                              0 € (valeria {formatarEuro(p.venda_sem_oferta)})
+                            </span>
+                          )}
+                        </Td>
+                        <Td direita>
+                          <CorLucro valor={p.lucro}>{formatarEuro(p.lucro)}</CorLucro>
+                        </Td>
+                        <Td direita className={horasExcedidas ? "font-medium text-red-700" : undefined}>
+                          {formatarNumero(p.horas)} h{p.horas_previstas != null && ` / ${formatarNumero(p.horas_previstas)} h`}
+                          {horasExcedidas && <span className="block text-xs">+{formatarNumero(n(p.horas) - (p.horas_previstas ?? 0))} h acima</span>}
+                        </Td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </Tabela>
+            )}
+            {n(r.custo_extras_nao_cobrados) > 0 && (
+              <p className="mt-3 text-sm text-slate-600">
+                Extras não cobrados: custo {formatarEuro(r.custo_extras_nao_cobrados)} (já incluído no custo e no lucro da obra).
+              </p>
+            )}
+          </Cartao>
+        </div>
+
         <Cartao
           titulo={`Material · custo ${formatarEuro(r.custo_materiais)} · venda ${formatarEuro(r.venda_materiais)}`}
           acoes={
@@ -216,7 +301,7 @@ export default async function Pagina({ params, searchParams }: PageProps<"/obras
           {linhas.length === 0 ? (
             <Vazio>Ainda não há material nesta obra. O material entra através das compras ou do armazém.</Vazio>
           ) : (
-            <TabelaMateriais obraId={id} linhas={linhas} acao={guardarPrecos.bind(null, id)} />
+            <TabelaMateriais obraId={id} linhas={linhas} partes={opcoesPartes} acao={guardarPrecos.bind(null, id)} />
           )}
         </Cartao>
 
@@ -226,9 +311,14 @@ export default async function Pagina({ params, searchParams }: PageProps<"/obras
             titulo={`Mão de obra, deslocações e outros · custo ${formatarEuro(r.custo_outros)} · venda ${formatarEuro(r.venda_outros)}`}
             acoes={
               !r.arquivado && (
-                <Link href={`/obras/${id}/custos/novo`} className="text-sm font-medium text-blue-800 hover:underline">
-                  + Adicionar
-                </Link>
+                <span className="flex flex-wrap gap-4">
+                  <Link href={`/mao-de-obra/registar?obra=${id}`} className="text-sm font-medium text-blue-800 hover:underline">
+                    Registar horas do dia
+                  </Link>
+                  <Link href={`/obras/${id}/custos/novo`} className="text-sm font-medium text-blue-800 hover:underline">
+                    + Adicionar
+                  </Link>
+                </span>
               )
             }
           >
@@ -241,6 +331,7 @@ export default async function Pagina({ params, searchParams }: PageProps<"/obras
                     <Th>Data</Th>
                     <Th>Tipo</Th>
                     <Th>Descrição</Th>
+                    {comExtras && <Th>Parte</Th>}
                     <Th direita>Qtd.</Th>
                     <Th direita>Custo un.</Th>
                     <Th direita>Venda un.</Th>
@@ -251,9 +342,9 @@ export default async function Pagina({ params, searchParams }: PageProps<"/obras
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {custos.map((c) => (
-                    <tr key={c.id} className={c.preco_venda_unitario == null ? "bg-amber-50/60" : undefined}>
+                    <tr key={c.id} className={c.preco_venda_unitario == null && c.parte_cobrada ? "bg-amber-50/60" : undefined}>
                       <Td className="whitespace-nowrap">{formatarData(c.data)}</Td>
-                      <Td>{TIPOS_CUSTO[c.tipo]}</Td>
+                      <Td>{c.tipo ? TIPOS_CUSTO[c.tipo] : ""}</Td>
                       <Td>
                         <Link href={`/obras/${id}/custos/${c.id}`} className="text-blue-800 hover:underline">
                           {c.descricao}
@@ -262,15 +353,16 @@ export default async function Pagina({ params, searchParams }: PageProps<"/obras
                           <span className="block text-slate-500">{nomesFornecedores.get(c.fornecedor_id)}</span>
                         )}
                       </Td>
+                      {comExtras && <Td className="whitespace-nowrap text-slate-600">{nomeParte(c.parte_numero, c.parte_nome)}</Td>}
                       <Td direita>
                         {formatarNumero(c.quantidade)} {c.unidade}
                       </Td>
                       <Td direita>{formatarPreco(c.custo_unitario)}</Td>
                       <Td direita>{formatarPreco(c.preco_venda_unitario)}</Td>
-                      <Td direita>{formatarEuro(Math.round(c.quantidade * c.custo_unitario * 100) / 100)}</Td>
-                      <Td direita>{formatarEuro(Math.round(c.quantidade * (c.preco_venda_unitario ?? 0) * 100) / 100)}</Td>
+                      <Td direita>{formatarEuro(c.custo_total)}</Td>
+                      <Td direita>{c.parte_cobrada ? formatarEuro(c.venda_total) : <span className="text-slate-500">não cobrado</span>}</Td>
                       <Td direita>
-                        <form action={eliminarCusto.bind(null, id, c.id)}>
+                        <form action={eliminarCusto.bind(null, id, c.id!)}>
                           <BotaoConfirmar variante="secundario" mensagem={`Eliminar "${c.descricao}"?`}>
                             Eliminar
                           </BotaoConfirmar>

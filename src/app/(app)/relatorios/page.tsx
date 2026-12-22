@@ -8,6 +8,7 @@ export const metadata: Metadata = { title: "Relatórios" };
 const RELATORIOS = [
   { href: "/relatorios/obras", titulo: "Resultados por obra", texto: "Custo, venda, lucro e margem de cada obra, com filtros por período, estado e cliente." },
   { href: "/relatorios/compras", titulo: "Compras", texto: "Compras de um período, com totais por fornecedor e por obra e todas as linhas." },
+  { href: "/mao-de-obra", titulo: "Mão de obra", texto: "Horas de cada funcionário por dia e por obra num mês, com alertas de dias sem horas ou com horas a mais." },
   { href: "/relatorios/precos", titulo: "Histórico de preços", texto: "Quanto custou um artigo em cada compra e em cada fornecedor: mínimo, médio e último." },
 ];
 
@@ -16,7 +17,7 @@ export default async function Pagina() {
   return (
     <>
       <CabecalhoPagina titulo="Relatórios" descricao="Todos podem ser exportados em PDF e Excel." />
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {RELATORIOS.map((r) => (
           <Link key={r.href} href={r.href} className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm transition-colors hover:border-blue-300">
             <h2 className="font-semibold text-slate-900">{r.titulo}</h2>

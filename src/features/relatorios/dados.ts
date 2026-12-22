@@ -1,7 +1,7 @@
 import "server-only";
 import type { criarClienteSupabase } from "@/lib/supabase/server";
 import { buscarTodos } from "@/lib/supabase/paginar";
-import { ESTADOS_OBRA, TIPOS_CUSTO, formatarData } from "@/lib/formatos";
+import { ESTADOS_OBRA, TIPOS_CUSTO, formatarData, nomeParte } from "@/lib/formatos";
 import { MAX_LINHAS, nomeFicheiro, somar, type Coluna, type Relatorio, type Valor } from "./modelo";
 import type { FiltrosCompras, FiltrosObra, FiltrosObras, FiltrosPrecos } from "./filtros";
 
@@ -28,14 +28,17 @@ async function nome(supabase: Cliente, tabela: "clientes" | "fornecedores", id: 
 
 export async function relatorioObra(supabase: Cliente, f: FiltrosObra): Promise<Relatorio | null> {
   if (!f.id) return null;
-  const [resumoR, obraR, materiaisR, custosR, sobrasR] = await Promise.all([
+  const [resumoR, obraR, materiaisR, custosR, sobrasR, partesR] = await Promise.all([
     supabase.from("v_obras_resumo").select("*").eq("id", f.id).maybeSingle(),
     supabase.from("obras").select("morada, localidade").eq("id", f.id).maybeSingle(),
     buscarTodos((de, ate) => supabase.from("v_materiais").select("*").eq("obra_id", f.id).order("artigo_codigo").order("id").range(de, ate), MAX_LINHAS),
-    buscarTodos((de, ate) => supabase.from("obra_custos").select("*").eq("obra_id", f.id).order("data").order("id").range(de, ate), MAX_LINHAS),
+    buscarTodos((de, ate) => supabase.from("v_obra_custos").select("*").eq("obra_id", f.id).order("data").order("id").range(de, ate), MAX_LINHAS),
     buscarTodos((de, ate) => supabase.from("v_sobras").select("*").eq("origem_obra_id", f.id).order("data").order("id").range(de, ate), MAX_LINHAS),
+    supabase.from("v_obra_partes").select("*").eq("obra_id", f.id).order("numero"),
   ]);
-  if (resumoR.error || obraR.error) throw new Error("Erro ao carregar a obra.");
+  if (resumoR.error || obraR.error || partesR.error) throw new Error("Erro ao carregar a obra.");
+  const partes = partesR.data;
+  const comExtras = partes.length > 1;
   const r = resumoR.data;
   if (!r || !obraR.data) return null;
   const morada = [obraR.data.morada, obraR.data.localidade].filter(Boolean).join(", ");
@@ -88,36 +91,52 @@ export async function relatorioObra(supabase: Cliente, f: FiltrosObra): Promise<
   }
 
   if (f.variante === "cliente") {
-    // Agrupa lotes do mesmo artigo vendidos ao mesmo preço.
-    const grupos = new Map<string, Linha & { quantidade: number }>();
-    for (const m of materiaisR.linhas) {
-      const usada = m.quantidade_usada ?? 0;
-      if (usada <= 0) continue;
-      const chave = `${m.artigo_id}|${m.preco_venda_unitario ?? ""}`;
-      const g = grupos.get(chave) ?? {
-        codigo: m.artigo_codigo,
-        descricao: m.artigo_descricao,
-        unidade: m.artigo_unidade,
-        quantidade: 0,
-        preco: m.preco_venda_unitario,
-        total: null,
-      };
-      g.quantidade = Math.round((g.quantidade + usada) * 1000) / 1000;
-      grupos.set(chave, g);
-    }
-    const material = [...grupos.values()].map((g) => ({ ...g, total: g.preco == null ? null : cent(g.quantidade * Number(g.preco)) }));
-    const servicos = custosR.linhas.map((c) => ({
-      data: c.data,
-      tipo: TIPOS_CUSTO[c.tipo],
-      descricao: c.descricao,
-      quantidade: c.quantidade,
-      unidade: c.unidade,
-      preco: c.preco_venda_unitario,
-      total: c.preco_venda_unitario == null ? null : cent(c.quantidade * c.preco_venda_unitario),
-    }));
-    const totalMaterial = somar(material.map((l) => l.total));
-    const totalServicos = somar(servicos.map((l) => l.total));
-    return {
+    // Agrupa lotes do mesmo artigo vendidos ao mesmo preço. Num extra não
+    // cobrado mostra-se o custo (o que custou à empresa), não o preço de venda.
+    const materialDe = (lotes: typeof materiaisR.linhas, aoCusto: boolean) => {
+      const grupos = new Map<string, Linha & { quantidade: number }>();
+      for (const m of lotes) {
+        const usada = m.quantidade_usada ?? 0;
+        if (usada <= 0) continue;
+        const preco = aoCusto ? m.custo_efetivo_unitario : m.preco_venda_unitario;
+        const chave = `${m.artigo_id}|${preco ?? ""}`;
+        const g = grupos.get(chave) ?? { codigo: m.artigo_codigo, descricao: m.artigo_descricao, unidade: m.artigo_unidade, quantidade: 0, preco, total: null };
+        g.quantidade = Math.round((g.quantidade + usada) * 1000) / 1000;
+        grupos.set(chave, g);
+      }
+      return [...grupos.values()].map((g) => ({ ...g, total: g.preco == null ? null : cent(g.quantidade * Number(g.preco)) }));
+    };
+    const servicosDe = (custos: typeof custosR.linhas, aoCusto: boolean) =>
+      custos.map((c) => {
+        const preco = aoCusto ? c.custo_unitario : c.preco_venda_unitario;
+        return {
+          data: c.data,
+          tipo: c.tipo ? TIPOS_CUSTO[c.tipo] : "",
+          descricao: c.descricao,
+          quantidade: c.quantidade,
+          unidade: c.unidade,
+          preco,
+          total: preco == null ? null : cent((c.quantidade ?? 0) * preco),
+        };
+      });
+    const colunasMaterial = [
+      col("codigo", "Código", "texto", 12),
+      col("descricao", "Descrição", "texto", 40),
+      col("quantidade", "Qtd.", "numero", 9),
+      col("unidade", "Un.", "texto", 6),
+      col("preco", "Preço un.", "preco", 12),
+      col("total", "Total", "euro", 13),
+    ];
+    const colunasServicos = [
+      col("data", "Data", "data", 10),
+      col("tipo", "Tipo", "texto", 14),
+      col("descricao", "Descrição", "texto", 34),
+      col("quantidade", "Qtd.", "numero", 8),
+      col("unidade", "Un.", "texto", 7),
+      col("preco", "Preço un.", "preco", 12),
+      col("total", "Total", "euro", 13),
+    ];
+    const cabecalho = {
       titulo: "Discriminação de materiais e serviços",
       subtitulo: `Obra ${r.codigo} · ${r.nome}`,
       filtros: [
@@ -125,44 +144,62 @@ export async function relatorioObra(supabase: Cliente, f: FiltrosObra): Promise<
         ...(morada ? [{ rotulo: "Local", valor: morada }] : []),
         ...(r.data_inicio ? [{ rotulo: "Período", valor: periodo(r.data_inicio, r.data_fim ?? "") }] : []),
       ],
-      resumo: [
-        { rotulo: "Materiais", valor: totalMaterial, tipo: "euro" },
-        { rotulo: "Mão de obra e serviços", valor: totalServicos, tipo: "euro" },
-        { rotulo: "Total (sem IVA)", valor: somar([totalMaterial, totalServicos]), tipo: "euro", destaque: true },
-      ],
-      seccoes: [
-        {
-          titulo: "Materiais",
-          colunas: [
-            col("codigo", "Código", "texto", 12),
-            col("descricao", "Descrição", "texto", 40),
-            col("quantidade", "Qtd.", "numero", 9),
-            col("unidade", "Un.", "texto", 6),
-            col("preco", "Preço un.", "preco", 12),
-            col("total", "Total", "euro", 13),
-          ],
-          linhas: material,
-          totais: { descricao: "Total materiais", total: totalMaterial },
-          vazio: "Sem materiais.",
-        },
-        {
-          titulo: "Mão de obra e serviços",
-          colunas: [
-            col("data", "Data", "data", 10),
-            col("tipo", "Tipo", "texto", 14),
-            col("descricao", "Descrição", "texto", 34),
-            col("quantidade", "Qtd.", "numero", 8),
-            col("unidade", "Un.", "texto", 7),
-            col("preco", "Preço un.", "preco", 12),
-            col("total", "Total", "euro", 13),
-          ],
-          linhas: servicos,
-          totais: { descricao: "Total serviços", total: totalServicos },
-          vazio: "Sem serviços.",
-        },
-      ],
-      notas: [NOTA_IVA, ...notaTruncado(truncado)],
       ficheiro: nomeFicheiro("Discriminacao", r.codigo),
+    };
+
+    if (!comExtras) {
+      const material = materialDe(materiaisR.linhas, false);
+      const servicos = servicosDe(custosR.linhas, false);
+      const totalMaterial = somar(material.map((l) => l.total));
+      const totalServicos = somar(servicos.map((l) => l.total));
+      return {
+        ...cabecalho,
+        resumo: [
+          { rotulo: "Materiais", valor: totalMaterial, tipo: "euro" },
+          { rotulo: "Mão de obra e serviços", valor: totalServicos, tipo: "euro" },
+          { rotulo: "Total (sem IVA)", valor: somar([totalMaterial, totalServicos]), tipo: "euro", destaque: true },
+        ],
+        seccoes: [
+          { titulo: "Materiais", colunas: colunasMaterial, linhas: material, totais: { descricao: "Total materiais", total: totalMaterial }, vazio: "Sem materiais." },
+          { titulo: "Mão de obra e serviços", colunas: colunasServicos, linhas: servicos, totais: { descricao: "Total serviços", total: totalServicos }, vazio: "Sem serviços." },
+        ],
+        notas: [NOTA_IVA, ...notaTruncado(truncado)],
+      };
+    }
+
+    // Com extras: uma secção de material e outra de serviços por parte.
+    const resumo: Relatorio["resumo"] = [];
+    const seccoes: Relatorio["seccoes"] = [];
+    const cobrados: number[] = [];
+    let haNaoCobrados = false;
+    for (const p of partes) {
+      const aoCusto = !p.cobrar;
+      const material = materialDe(materiaisR.linhas.filter((m) => m.parte_id === p.id), aoCusto);
+      const servicos = servicosDe(custosR.linhas.filter((c) => c.parte_id === p.id), aoCusto);
+      if (p.numero !== 0 && material.length === 0 && servicos.length === 0) continue;
+      const nomeP = nomeParte(p.numero, p.nome);
+      const totalMaterial = somar(material.map((l) => l.total));
+      const totalServicos = somar(servicos.map((l) => l.total));
+      const total = somar([totalMaterial, totalServicos]);
+      const sufixo = aoCusto ? " — não cobrado (custo)" : "";
+      if (aoCusto) haNaoCobrados = true;
+      else cobrados.push(total);
+      resumo.push({ rotulo: `${nomeP}${aoCusto ? " (não cobrado, custo)" : ""}`, valor: total, tipo: "euro" });
+      if (material.length > 0 || p.numero === 0)
+        seccoes.push({ titulo: `${nomeP} — Materiais${sufixo}`, colunas: colunasMaterial, linhas: material, totais: { descricao: "Total materiais", total: totalMaterial }, vazio: "Sem materiais." });
+      if (servicos.length > 0 || p.numero === 0)
+        seccoes.push({ titulo: `${nomeP} — Mão de obra e serviços${sufixo}`, colunas: colunasServicos, linhas: servicos, totais: { descricao: "Total serviços", total: totalServicos }, vazio: "Sem serviços." });
+    }
+    resumo.push({ rotulo: "Total a pagar (sem IVA)", valor: somar(cobrados), tipo: "euro", destaque: true });
+    return {
+      ...cabecalho,
+      resumo,
+      seccoes,
+      notas: [
+        NOTA_IVA,
+        ...(haNaoCobrados ? ["Os extras não cobrados são apresentados ao custo, apenas para informação, e não entram no total a pagar."] : []),
+        ...notaTruncado(truncado),
+      ],
     };
   }
 
@@ -170,6 +207,7 @@ export async function relatorioObra(supabase: Cliente, f: FiltrosObra): Promise<
   const material = materiaisR.linhas.map((m) => ({
     codigo: m.artigo_codigo,
     descricao: m.artigo_descricao,
+    parte: nomeParte(m.parte_numero, m.parte_nome),
     origem: m.origem_armazem
       ? ["Armazém", m.fornecedor_nome].filter(Boolean).join(" · ")
       : m.origem_material_id
@@ -186,22 +224,19 @@ export async function relatorioObra(supabase: Cliente, f: FiltrosObra): Promise<
     venda: m.venda_total,
     lucro: cent((m.venda_total ?? 0) - (m.custo_total ?? 0)),
   }));
-  const outros = custosR.linhas.map((c) => {
-    const custo = cent(c.quantidade * c.custo_unitario);
-    const venda = cent(c.quantidade * (c.preco_venda_unitario ?? 0));
-    return {
-      data: c.data,
-      tipo: TIPOS_CUSTO[c.tipo],
-      descricao: c.descricao,
-      quantidade: c.quantidade,
-      unidade: c.unidade,
-      custo_un: c.custo_unitario,
-      venda_un: c.preco_venda_unitario,
-      custo,
-      venda,
-      lucro: cent(venda - custo),
-    };
-  });
+  const outros = custosR.linhas.map((c) => ({
+    data: c.data,
+    tipo: c.tipo ? TIPOS_CUSTO[c.tipo] : "",
+    descricao: c.funcionario_nome && !c.descricao?.includes(c.funcionario_nome) ? `${c.descricao} (${c.funcionario_nome})` : c.descricao,
+    parte: nomeParte(c.parte_numero, c.parte_nome),
+    quantidade: c.quantidade,
+    unidade: c.unidade,
+    custo_un: c.custo_unitario,
+    venda_un: c.preco_venda_unitario,
+    custo: c.custo_total,
+    venda: c.venda_total,
+    lucro: cent((c.venda_total ?? 0) - (c.custo_total ?? 0)),
+  }));
   const sobras = sobrasR.linhas.map((s) => ({
     data: s.data,
     artigo: `${s.artigo_codigo} · ${s.artigo_descricao}`,
@@ -247,14 +282,53 @@ export async function relatorioObra(supabase: Cliente, f: FiltrosObra): Promise<
             { rotulo: "Creditado", valor: r.valor_creditado_devolucoes, tipo: "euro" as const },
           ]
         : []),
+      ...((r.custo_extras_nao_cobrados ?? 0) > 0
+        ? [{ rotulo: "Extras não cobrados (custo)", valor: r.custo_extras_nao_cobrados, tipo: "euro" as const }]
+        : []),
     ],
     seccoes: [
+      ...(comExtras || partes.some((p) => p.valor_orcamentado != null || p.horas_previstas != null)
+        ? [
+            {
+              titulo: "Orçamento e extras",
+              colunas: [
+                col("parte", "Parte", "texto", 30),
+                col("cobrado", "Cobrado", "texto", 8),
+                col("orcamentado", "Orçamentado", "euro", 11),
+                col("custo", "Custo", "euro", 11),
+                col("venda", "Venda", "euro", 11),
+                col("lucro", "Lucro", "euro", 11),
+                col("horas", "Horas", "numero", 8),
+                col("horas_previstas", "Horas previstas", "numero", 9),
+              ],
+              linhas: partes.map((p) => ({
+                parte: nomeParte(p.numero, p.nome),
+                cobrado: p.cobrar ? "Sim" : "Não",
+                orcamentado: p.valor_orcamentado,
+                custo: p.custo_total,
+                venda: p.venda_total,
+                lucro: p.lucro,
+                horas: p.horas,
+                horas_previstas: p.horas_previstas,
+              })),
+              totais: {
+                parte: "Total",
+                custo: r.custo_total,
+                venda: r.venda_total,
+                lucro: r.lucro,
+                horas: somar(partes.map((p) => p.horas)),
+              },
+              vazio: "",
+            },
+          ]
+        : []),
       {
         titulo: "Material",
         colunas: [
           col("codigo", "Código", "texto", 9),
-          col("descricao", "Descrição", "texto", 26),
-          col("origem", "Origem", "texto", 18),
+          col("descricao", "Descrição", "texto", comExtras ? 20 : 26),
+          ...(comExtras ? [col("parte", "Parte", "texto", 12)] : []),
+          col("origem", "Origem", "texto", comExtras ? 12 : 18),
           col("data", "Data", "data", 8),
           col("quantidade", "Qtd.", "numero", 6),
           col("sobras", "Sobras", "numero", 6),
@@ -275,7 +349,8 @@ export async function relatorioObra(supabase: Cliente, f: FiltrosObra): Promise<
         colunas: [
           col("data", "Data", "data", 8),
           col("tipo", "Tipo", "texto", 11),
-          col("descricao", "Descrição", "texto", 30),
+          col("descricao", "Descrição", "texto", comExtras ? 22 : 30),
+          ...(comExtras ? [col("parte", "Parte", "texto", 12)] : []),
           col("quantidade", "Qtd.", "numero", 6),
           col("unidade", "Un.", "texto", 5),
           col("custo_un", "Custo un.", "preco", 9),
@@ -308,6 +383,7 @@ export async function relatorioObra(supabase: Cliente, f: FiltrosObra): Promise<
     notas: [
       NOTA_IVA,
       "O lucro conta só a quantidade usada na obra. As sobras para outras obras ou para o armazém passam ao mesmo custo; as devoluções ao fornecedor e as outras saídas não entram no lucro.",
+      ...(comExtras ? ["Extras não cobrados: o custo conta na obra e a venda é 0. Horas: 1 dia = 8 h."] : []),
       ...(semPreco > 0 ? [`Há ${semPreco} linha(s) sem preço de venda: o lucro está incompleto.`] : []),
       ...notaTruncado(truncado),
     ],

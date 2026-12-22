@@ -6,7 +6,7 @@ import { valorDecimalInput } from "@/lib/formatos";
 import { CabecalhoPagina, Cartao } from "@/components/ui";
 import { guardarCusto } from "../../../acoes";
 import { FormularioCusto } from "../formulario";
-import { opcoesFornecedores, opcoesFuncionarios } from "../dados";
+import { opcoesFornecedores, opcoesFuncionarios, opcoesPartes } from "../dados";
 
 export const metadata: Metadata = { title: "Editar custo" };
 
@@ -34,10 +34,12 @@ export default async function Pagina({ params }: PageProps<"/obras/[id]/custos/[
             preco_venda_unitario: valorDecimalInput(c.preco_venda_unitario),
             fornecedor_id: c.fornecedor_id ?? "",
             funcionario_id: c.funcionario_id ?? "",
+            parte_id: c.parte_id,
             notas: c.notas ?? "",
           }}
           fornecedores={await opcoesFornecedores(supabase, c.fornecedor_id)}
           funcionarios={await opcoesFuncionarios(supabase, c.funcionario_id)}
+          partes={await opcoesPartes(supabase, id)}
           voltar={`/obras/${id}#custos`}
         />
       </Cartao>

@@ -28,6 +28,10 @@ export type LinhaMaterial = {
   /** Fornecedor da compra de origem (também para material do armazém e sobras). */
   fornecedorId: string | null;
   fornecedorNome: string;
+  /** Parte da obra (Orçamento ou extra). */
+  parteId: string | null;
+  /** Falso num extra não cobrado ao cliente (venda 0). */
+  parteCobrada: boolean;
 };
 
 const SEM_FORNECEDOR = "sem";
@@ -50,10 +54,13 @@ function CaixaTodos({ todos, alguns, onChange }: { todos: boolean; alguns: boole
 export function TabelaMateriais({
   obraId,
   linhas,
+  partes,
   acao,
 }: {
   obraId: string;
   linhas: LinhaMaterial[];
+  /** Orçamento e extras da obra; com mais de um, cada linha mostra a parte. */
+  partes: { valor: string; texto: string }[];
   acao: (anterior: EstadoFormulario, formData: FormData) => Promise<EstadoFormulario>;
 }) {
   const [estado, acaoForm] = useActionState(acao, estadoInicial);
@@ -81,6 +88,7 @@ export function TabelaMateriais({
       return novo;
     });
   const soma = (f: (l: LinhaMaterial) => number) => visiveis.reduce((t, l) => t + f(l), 0);
+  const comPartes = partes.length > 1;
   const idsExportar = [...escolhidos].filter((c) => c !== SEM_FORNECEDOR).join(",");
 
   return (
@@ -138,12 +146,13 @@ export function TabelaMateriais({
           )}
         </fieldset>
       )}
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="min-w-full divide-y divide-slate-200 text-sm">
           <thead>
             <tr>
               <Th>Código</Th>
               <Th>Artigo</Th>
+              {comPartes && <Th>Parte</Th>}
               <Th className="hidden 2xl:table-cell">Origem</Th>
               <Th className="hidden 2xl:table-cell">Data</Th>
               <Th direita>Qtd.</Th>
@@ -165,12 +174,28 @@ export function TabelaMateriais({
                 <tr
                   key={l.id}
                   hidden={!escolhidos.has(chaveFornecedor(l))}
-                  className={l.precoVenda == null && l.usada > 0 ? "bg-amber-50/60" : undefined}
+                  className={l.precoVenda == null && l.usada > 0 && l.parteCobrada ? "bg-amber-50/60" : undefined}
                 >
                   <Td className="whitespace-nowrap">{l.codigo}</Td>
                   <Td className="min-w-40">
                     <span title={l.origemDetalhe}>{l.artigo}</span>
                   </Td>
+                  {comPartes && (
+                    <td className="px-2 py-1.5">
+                      <select
+                        name={`parte_${l.id}`}
+                        aria-label={`Parte da obra de ${l.artigo}`}
+                        defaultValue={estado.valores?.[`parte_${l.id}`] ?? l.parteId ?? ""}
+                        className="w-40 rounded-md border-0 bg-white py-1 pr-7 pl-2 text-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-blue-700"
+                      >
+                        {partes.map((p) => (
+                          <option key={p.valor} value={p.valor}>
+                            {p.texto}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                  )}
                   <Td className="hidden max-w-48 truncate text-slate-600 2xl:table-cell">
                     {l.origemHref ? (
                       <Link href={l.origemHref} title={l.origemDetalhe} className="hover:underline">
@@ -207,9 +232,19 @@ export function TabelaMateriais({
                     </div>
                   </td>
                   <Td direita>{formatarEuro(l.custoTotal)}</Td>
-                  <Td direita>{l.precoVenda == null ? "—" : formatarEuro(l.vendaTotal)}</Td>
-                  <Td direita className={l.precoVenda != null && lucro < 0 ? "text-red-700" : undefined}>
-                    {l.precoVenda == null ? "—" : formatarEuro(lucro)}
+                  <Td direita>
+                    {!l.parteCobrada ? (
+                      <span className="text-slate-500" title="Extra não cobrado ao cliente">
+                        não cobrado
+                      </span>
+                    ) : l.precoVenda == null ? (
+                      "—"
+                    ) : (
+                      formatarEuro(l.vendaTotal)
+                    )}
+                  </Td>
+                  <Td direita className={(l.precoVenda != null || !l.parteCobrada) && lucro < 0 ? "text-red-700" : undefined}>
+                    {l.precoVenda == null && l.parteCobrada ? "—" : formatarEuro(lucro)}
                   </Td>
                   <Td direita>
                     {l.sobras < l.quantidade && (
@@ -232,7 +267,7 @@ export function TabelaMateriais({
             })}
             {visiveis.length === 0 && (
               <tr>
-                <td colSpan={12} className="px-3 py-6 text-center text-slate-500">
+                <td colSpan={comPartes ? 13 : 12} className="px-3 py-6 text-center text-slate-500">
                   Escolha pelo menos um fornecedor.
                 </td>
               </tr>
@@ -241,7 +276,7 @@ export function TabelaMateriais({
         </table>
       </div>
       <div className="flex items-center gap-3">
-        <BotaoSubmeter>Guardar preços de venda</BotaoSubmeter>
+        <BotaoSubmeter>{comPartes ? "Guardar preços e partes" : "Guardar preços de venda"}</BotaoSubmeter>
         <p className="text-sm text-slate-500">Preços sem IVA. Linhas a amarelo ainda não têm preço de venda.</p>
       </div>
     </form>

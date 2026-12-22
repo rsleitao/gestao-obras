@@ -15,12 +15,15 @@ export function FormularioCusto({
   valoresIniciais,
   fornecedores,
   funcionarios,
+  partes,
   voltar,
 }: {
   acao: (anterior: EstadoFormulario, formData: FormData) => Promise<EstadoFormulario>;
   valoresIniciais: Record<string, string>;
   fornecedores: { valor: string; texto: string }[];
   funcionarios: { valor: string; texto: string; custoHora: string; precoHora: string }[];
+  /** Orçamento e extras da obra (com só o Orçamento, o campo não aparece). */
+  partes: { valor: string; texto: string }[];
   voltar: string;
 }) {
   const [estado, acaoForm] = useActionState(acao, estadoInicial);
@@ -61,6 +64,18 @@ export function FormularioCusto({
           onChange={(ev) => setTipo(ev.target.value)}
         />
         <Campo rotulo="Data" nome="data" type="date" required defaultValue={v("data")} erros={e("data")} />
+        {partes.length > 1 && (
+          <CampoSelecao
+            rotulo="Parte da obra"
+            nome="parte_id"
+            required
+            opcoes={partes}
+            defaultValue={v("parte_id") || partes[0].valor}
+            erros={e("parte_id")}
+            ajuda="Orçamento ou um extra."
+            className="sm:col-span-2"
+          />
+        )}
         {tipo === "mao_obra" && (
           <CampoSelecao
             rotulo="Funcionário"

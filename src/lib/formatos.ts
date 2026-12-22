@@ -84,3 +84,7 @@ export const UNIDADES_CUSTO = {
 export function hojeISO() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Lisbon" }).format(new Date());
 }
+
+/** Nome de uma parte da obra: "Orçamento" ou "Extra 1 · Instalação de AC". */
+export const nomeParte = (numero: number | null | undefined, nome: string | null | undefined) =>
+  !numero ? "Orçamento" : `Extra ${numero} · ${nome ?? ""}`;

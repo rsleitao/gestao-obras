@@ -22,6 +22,13 @@ Idioma da interface, código de domínio e mensagens: **português de Portugal**
   `sobras.devolucao` (sem destino; `valor_recuperado_unitario` = creditado, `documento` = nº NC; do
   armazém via `devolucao_stock()`, só lotes desse fornecedor). O lote de destino é criado automaticamente com
   o custo efetivo de origem. Material em armazém não tem preço de venda.
+- Partes da obra (`obra_partes`): `numero` 0 = "Orçamento" (criada por trigger com a obra, fixa); extras
+  numerados 1, 2…, com `cobrar` (falso = oferta: venda 0 nas vistas, o custo conta), `valor_orcamentado`
+  e `horas_previstas`. `materiais.parte_id` (nulo só no armazém) e `obra_custos.parte_id` com FK
+  composta `(parte_id, obra_id)`; por omissão / ao mudar de obra vai para o Orçamento (trigger).
+  Vistas `v_obra_partes`, `v_obra_custos` (com `horas`: `h` ou `dia` × 8). Preço e parte do material
+  gravam-se com `atualizar_linhas_obra()`. Consulta de mão de obra em `/mao-de-obra`
+  (`src/features/mao-de-obra/`), registo rápido em `/mao-de-obra/registar`.
 - Importação Excel (TOC Online): `src/features/importacao/` (leitor .xlsx próprio com fflate, sem
   bibliotecas externas; análise sem gravar) + RPCs `importar_entidades` / `importar_artigos`
   (security invoker, tudo ou nada). A gravação volta a ler e a analisar o ficheiro no servidor.

@@ -124,7 +124,7 @@ export function FormularioCompra({
 
       <div>
         <ListaArtigos id="lista-artigos" artigos={artigos} fornecedorId={cab.fornecedor_id} />
-        <div className="overflow-x-auto rounded-lg border border-slate-200">
+        <div className="relative overflow-x-auto rounded-lg border border-slate-200">
           <table className="min-w-full divide-y divide-slate-200 text-sm">
             <thead className="bg-slate-50 text-left font-medium whitespace-nowrap text-slate-600">
               <tr>

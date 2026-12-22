@@ -3,6 +3,7 @@ import { exigirSessao } from "@/lib/auth";
 import { hojeISO } from "@/lib/formatos";
 import { relatorioCompras, relatorioObra, relatorioObras, relatorioPrecos } from "@/features/relatorios/dados";
 import { lerFiltrosCompras, lerFiltrosObra, lerFiltrosObras, lerFiltrosPrecos, type Parametros } from "@/features/relatorios/filtros";
+import { lerFiltrosMaoObra, relatorioMaoObra } from "@/features/mao-de-obra/dados";
 import { gerarPdf } from "@/features/relatorios/pdf";
 import { gerarXlsx } from "@/features/relatorios/xlsx";
 import type { Relatorio } from "@/features/relatorios/modelo";
@@ -30,6 +31,9 @@ export async function GET(request: NextRequest) {
       break;
     case "compras":
       relatorio = await relatorioCompras(supabase, lerFiltrosCompras(p, hojeISO()));
+      break;
+    case "mao_obra":
+      relatorio = await relatorioMaoObra(supabase, lerFiltrosMaoObra(p));
       break;
     case "precos":
       relatorio = await relatorioPrecos(supabase, lerFiltrosPrecos(p));

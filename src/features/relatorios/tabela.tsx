@@ -1,5 +1,5 @@
 import { Cartao, Td, Th, Tabela as TabelaUi, Vazio } from "@/components/ui";
-import { alinhaDireita, formatarValor, type Relatorio } from "./modelo";
+import { alinhaDireita, formatarCelula, formatarValor, type Relatorio } from "./modelo";
 
 /** Pré-visualização HTML de um relatório (mesmos dados do PDF/Excel). */
 export function PreVisualizacao({ relatorio: r }: { relatorio: Relatorio }) {
@@ -35,7 +35,7 @@ export function PreVisualizacao({ relatorio: r }: { relatorio: Relatorio }) {
                   <tr key={i}>
                     {sec.colunas.map((c) => (
                       <Td key={c.chave} direita={alinhaDireita(c.tipo)} className={c.tipo === "data" ? "whitespace-nowrap" : undefined}>
-                        {formatarValor(l[c.chave] ?? null, c.tipo)}
+                        {formatarCelula(l[c.chave], c)}
                       </Td>
                     ))}
                   </tr>

@@ -1,7 +1,7 @@
 import "server-only";
 import type { criarClienteSupabase } from "@/lib/supabase/server";
 import { buscarTodos } from "@/lib/supabase/paginar";
-import { valorDecimalInput } from "@/lib/formatos";
+import { nomeParte, valorDecimalInput } from "@/lib/formatos";
 
 type Cliente = Awaited<ReturnType<typeof criarClienteSupabase>>;
 
@@ -30,4 +30,11 @@ export async function opcoesFuncionarios(supabase: Cliente, atual?: string | nul
     custoHora: valorDecimalInput(f.custo_hora),
     precoHora: valorDecimalInput(f.preco_hora),
   }));
+}
+
+/** Orçamento e extras da obra, para escolher a parte de um lançamento. */
+export async function opcoesPartes(supabase: Cliente, obraId: string) {
+  const { data, error } = await supabase.from("obra_partes").select("id, numero, nome, cobrar").eq("obra_id", obraId).order("numero");
+  if (error) throw new Error("Erro ao carregar as partes da obra.");
+  return data.map((p) => ({ valor: p.id, texto: nomeParte(p.numero, p.nome) + (p.cobrar ? "" : " (não cobrado)") }));
 }
