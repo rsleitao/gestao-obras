@@ -10,6 +10,7 @@ export function FormularioSaida({
   acaoDevolucao,
   fornecedores,
   obras,
+  partes,
   obraInicial,
   disponivel,
   unidade,
@@ -21,6 +22,8 @@ export function FormularioSaida({
   /** Fornecedores com stock deste artigo (a devolução só sai dos lotes comprados a eles). */
   fornecedores: { valor: string; texto: string }[];
   obras: { valor: string; texto: string }[];
+  /** Extras de cada obra; o Orçamento é a opção por omissão. */
+  partes: Record<string, { valor: string; texto: string }[]>;
   obraInicial: string;
   disponivel: string;
   unidade: string;
@@ -34,6 +37,8 @@ export function FormularioSaida({
   const estado = devolucao ? estadoDevolucao : estadoSaida;
   const v = (c: string, d = "") => estado.valores?.[c] ?? d;
   const e = (c: string) => estado.erros?.[c];
+  const [obra, setObra] = useState(estadoSaida.valores?.destino_obra_id ?? obraInicial);
+  const extras = destino === "obra" ? (partes[obra] ?? []) : [];
 
   return (
     <form action={devolucao ? acaoDev : acaoSaida} key={JSON.stringify(estado.valores ?? {})} className="space-y-5" noValidate>
@@ -66,7 +71,20 @@ export function FormularioSaida({
             vazio="— Escolha —"
             opcoes={obras}
             defaultValue={v("destino_obra_id", obraInicial)}
+            onChange={(ev) => setObra(ev.target.value)}
             erros={e("destino_obra_id")}
+            className="sm:col-span-2"
+          />
+        )}
+        {extras.length > 0 && (
+          <CampoSelecao
+            rotulo="Parte da obra"
+            nome="parte_id"
+            vazio="Orçamento"
+            opcoes={extras}
+            defaultValue={v("parte_id")}
+            erros={e("parte_id")}
+            ajuda="Orçamento ou um extra da obra."
             className="sm:col-span-2"
           />
         )}

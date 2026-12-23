@@ -8,13 +8,14 @@ import { formatarEuro } from "@/lib/formatos";
 import { ListaArtigos, SeletorArtigo, type OpcaoArtigo } from "../../seletor-artigo";
 import { ARMAZEM, decimalParaInput, totalLinha } from "../../calculo";
 
-type Valores = Record<"artigo_id" | "obra_id" | "quantidade" | "custo_unitario" | "desconto_pct" | "preco_venda_unitario" | "notas", string>;
+type Valores = Record<"artigo_id" | "obra_id" | "parte_id" | "quantidade" | "custo_unitario" | "desconto_pct" | "preco_venda_unitario" | "notas", string>;
 
 export function FormularioLinha({
   acao,
   valoresIniciais,
   obras,
   artigos,
+  partes,
   fornecedorId,
   bloqueada,
   voltar,
@@ -23,6 +24,8 @@ export function FormularioLinha({
   valoresIniciais: Valores;
   obras: { valor: string; texto: string }[];
   artigos: OpcaoArtigo[];
+  /** Extras de cada obra; o Orçamento é a opção por omissão. */
+  partes: Record<string, { valor: string; texto: string }[]>;
   fornecedorId: string;
   /** Com sobras registadas não se pode mudar artigo nem obra. */
   bloqueada: boolean;
@@ -77,7 +80,33 @@ export function FormularioLinha({
         {bloqueada ? (
           <input type="hidden" name="obra_id" value={v.obra_id} />
         ) : (
-          <CampoSelecao rotulo="Destino" nome="obra_id" required vazio="— Escolha —" opcoes={obras} value={v.obra_id} onChange={set("obra_id")} erros={e("obra_id")} className="sm:col-span-2" ajuda="Uma obra ou o armazém (stock)." />
+          <CampoSelecao
+            rotulo="Destino"
+            nome="obra_id"
+            required
+            vazio="— Escolha —"
+            opcoes={obras}
+            value={v.obra_id}
+            onChange={(ev) => setV((x) => ({ ...x, obra_id: ev.target.value, parte_id: "" }))}
+            erros={e("obra_id")}
+            className="sm:col-span-2"
+            ajuda="Uma obra ou o armazém (stock)."
+          />
+        )}
+        {(partes[v.obra_id]?.length ?? 0) > 0 ? (
+          <CampoSelecao
+            rotulo="Parte da obra"
+            nome="parte_id"
+            vazio="Orçamento"
+            opcoes={partes[v.obra_id]}
+            value={v.parte_id}
+            onChange={set("parte_id")}
+            erros={e("parte_id")}
+            className="sm:col-span-2"
+            ajuda="Orçamento ou um extra da obra."
+          />
+        ) : (
+          <input type="hidden" name="parte_id" value="" />
         )}
         <Campo rotulo="Quantidade" nome="quantidade" inputMode="decimal" required value={v.quantidade} onChange={set("quantidade")} erros={e("quantidade")} />
         <Campo rotulo="Custo unitário (€, sem IVA)" nome="custo_unitario" inputMode="decimal" required value={v.custo_unitario} onChange={set("custo_unitario")} erros={e("custo_unitario")} />

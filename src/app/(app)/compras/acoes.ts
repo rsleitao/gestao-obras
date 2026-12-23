@@ -14,6 +14,7 @@ import {
   lerCampos,
   textoOpcional,
   uuidObrigatorio,
+  uuidOpcional,
 } from "@/lib/validacao";
 import { ARMAZEM } from "./calculo";
 
@@ -37,13 +38,15 @@ const destino = z
 const esquemaLinha = z.object({
   artigo_id: uuidObrigatorio("O artigo"),
   obra_id: destino,
+  // Vazio = Orçamento (a BD garante que a parte é da obra).
+  parte_id: uuidOpcional,
   quantidade: decimalObrigatorio(3, "A quantidade").refine((v) => v > 0, "Tem de ser maior que zero."),
   custo_unitario: decimalObrigatorio(4, "O custo"),
   desconto_pct: decimalOpcional(2).refine((v) => v == null || v <= 100, "Máximo 100%."),
   preco_venda_unitario: decimalOpcional(4),
   notas: textoOpcional(500),
 });
-const CAMPOS_LINHA = ["artigo_id", "obra_id", "quantidade", "custo_unitario", "desconto_pct", "preco_venda_unitario", "notas"] as const;
+const CAMPOS_LINHA = ["artigo_id", "obra_id", "parte_id", "quantidade", "custo_unitario", "desconto_pct", "preco_venda_unitario", "notas"] as const;
 
 type LinhaBruta = Record<(typeof CAMPOS_LINHA)[number], string>;
 
@@ -89,7 +92,7 @@ export async function registarCompra(_anterior: EstadoFormulario, formData: Form
     p_data: cab.data.data,
     p_documento: cab.data.documento ?? "",
     p_notas: cab.data.notas ?? "",
-    p_linhas: linhas,
+    p_linhas: linhas.map((l) => ({ ...l, parte_id: l.obra_id ? l.parte_id : null })),
   });
   if (error) return { mensagem: mensagemErro(error, "registar compra"), valores };
 
@@ -144,7 +147,9 @@ export async function guardarLinha(
   const valores = lerCampos(formData, CAMPOS_LINHA);
   const r = esquemaLinha.safeParse(valores);
   if (!r.success) return errosValidacao(r.error, valores);
-  const linha = { ...r.data, desconto_pct: r.data.desconto_pct ?? 0 };
+  // Parte só numa obra; sem parte, ao editar mantém-se a atual (ou o Orçamento, se mudar de obra).
+  const { parte_id, ...resto } = r.data;
+  const linha = { ...resto, desconto_pct: resto.desconto_pct ?? 0, ...(resto.obra_id && parte_id ? { parte_id } : {}) };
 
   const { error } = materialId
     ? await supabase.from("materiais").update(linha).eq("id", materialId).eq("compra_id", compraId)

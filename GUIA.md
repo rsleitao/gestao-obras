@@ -89,7 +89,10 @@ O **concelho** é obrigatório (por agora, os 24 concelhos do distrito de Viseu)
 Cada obra começa com uma parte, o **Orçamento**. Trabalho fora do orçamento (ex.: *instalação de AC*, uma ligação pedida em obra) regista-se como **extra**: na obra, quadro **Orçamento e extras → + Novo extra**.
 - **Nome** e **cobrado ao cliente: Sim/Não**. Um extra **não cobrado** (oferta) conta no custo e no lucro da obra, mas a venda fica a 0. O quadro mostra quanto valeria (*0 € (valeria …)*).
 - **Valor orçamentado** e **horas previstas** (opcionais, também no Orçamento): para comparar com o real. As horas acima do previsto aparecem a vermelho.
-- Depois de criar extras, o material (coluna **Parte**, guardar com **Guardar preços e partes**) e os custos (campo **Parte da obra**) escolhem a que parte pertencem. Por omissão vão para o Orçamento.
+- Depois de criar extras, escolhe-se a parte de cada material e custo (por omissão, o Orçamento):
+  - **na compra**: coluna **Parte** de cada linha (e **Parte (por omissão)** ao lado do destino, para a compra toda);
+  - **no armazém**: campo **Parte da obra** ao atribuir a uma obra;
+  - **na obra**: coluna **Parte** do material (guardar com **Guardar preços e partes**) e campo **Parte da obra** nos custos e no **Registar horas**.
 - O quadro mostra, por parte, o custo, a venda, o lucro e as horas. No relatório interno há a secção *Orçamento e extras*.
 - Na **Discriminação para o cliente** cada parte aparece em separado. Os extras não cobrados aparecem **ao custo**, assinalados como não cobrados, e **não entram no total a pagar**: assim o cliente vê o que foi oferecido.
 - Um extra só se apaga sem material nem custos (passe-os antes para outra parte). O Orçamento não se apaga nem muda de nome.
@@ -98,6 +101,7 @@ Cada obra começa com uma parte, o **Orçamento**. Trabalho fora do orçamento (
 **Compras → Nova compra**, com os dados da fatura ou guia:
 - Fornecedor, data e nº do documento.
 - Uma linha por artigo: quantidade, custo unitário e desconto, se houver.
+- Se a obra tiver extras, cada linha escolhe a **Parte** (Orçamento ou um extra).
 - Cada linha vai para uma **obra** ou para o **Armazém (stock)**. Por omissão é o destino escolhido no topo, mas uma compra pode dividir-se.
 - O custo vem preenchido com o **preço de compra** do artigo e o preço de venda com o **preço de tabela**; ambos podem ser alterados.
 

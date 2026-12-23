@@ -849,6 +849,30 @@ insert into public.obras (id, nome, cliente_id) values ('50000000-0000-0000-0000
 insert into public.obra_partes (obra_id, nome) values ('50000000-0000-0000-0000-0000000000e3', 'Extra');
 delete from public.obras where id = '50000000-0000-0000-0000-0000000000e3';
 select pg_temp.igual((select count(*) from public.obra_partes where obra_id = '50000000-0000-0000-0000-0000000000e3'), 0, 'apagar obra apaga as partes');
+-- Compras e saída do armazém com parte
+create temp table t_compra_parte as select public.registar_compra('10000000-0000-0000-0000-00000000000c', '2026-12-07', 'EXT-2', null,
+  '[{"artigo_id":"40000000-0000-0000-0000-0000000000a1","obra_id":"50000000-0000-0000-0000-0000000000e1","parte_id":"90000000-0000-0000-0000-0000000000e1","quantidade":3,"custo_unitario":2},
+    {"artigo_id":"40000000-0000-0000-0000-0000000000a1","obra_id":"50000000-0000-0000-0000-0000000000e1","quantidade":1,"custo_unitario":2},
+    {"artigo_id":"40000000-0000-0000-0000-0000000000a1","obra_id":null,"parte_id":"90000000-0000-0000-0000-0000000000e1","quantidade":2,"custo_unitario":2}]'::jsonb) as id;
+select pg_temp.igual((select count(*) from public.materiais m join t_compra_parte t on t.id = m.compra_id where m.parte_id = '90000000-0000-0000-0000-0000000000e1' and m.quantidade = 3),
+  1, 'compra: linha vai para o extra escolhido');
+select pg_temp.igual((select count(*) from public.materiais m join t_compra_parte t on t.id = m.compra_id join public.obra_partes p on p.id = m.parte_id where m.quantidade = 1 and p.numero = 0),
+  1, 'compra: linha sem parte vai para o Orçamento');
+select pg_temp.igual((select count(*) from public.materiais m join t_compra_parte t on t.id = m.compra_id where m.obra_id is null and m.parte_id is null),
+  1, 'compra: linha para o armazém ignora a parte');
+select pg_temp.deve_falhar($q$select public.registar_compra('10000000-0000-0000-0000-00000000000c', '2026-12-07', 'EXT-3', null,
+  '[{"artigo_id":"40000000-0000-0000-0000-0000000000a1","obra_id":"50000000-0000-0000-0000-0000000000e2","parte_id":"90000000-0000-0000-0000-0000000000e1","quantidade":1,"custo_unitario":2}]'::jsonb)$q$,
+  'compra com parte de outra obra');
+select pg_temp.igual((select count(*) from public.compras where documento = 'EXT-3'), 0, 'compra recusada não fica gravada');
+select pg_temp.igual((public.saida_stock('40000000-0000-0000-0000-0000000000a1', '50000000-0000-0000-0000-0000000000e1', 2, '2026-12-08', 6, null, '90000000-0000-0000-0000-0000000000e2') > 0)::int,
+  1, 'saída do armazém para um extra');
+select pg_temp.igual((select sum(m.quantidade) from public.materiais m join public.sobras s on s.material_destino_id = m.id
+  where s.data = '2026-12-08' and m.obra_id = '50000000-0000-0000-0000-0000000000e1' and m.parte_id = '90000000-0000-0000-0000-0000000000e2' and m.preco_venda_unitario = 6),
+  2, 'lote do armazém fica no extra com o preço');
+select pg_temp.deve_falhar($q$select public.saida_stock('40000000-0000-0000-0000-0000000000a1', '50000000-0000-0000-0000-0000000000e2', 1, null, null, null, '90000000-0000-0000-0000-0000000000e1')$q$,
+  'saída do armazém com parte de outra obra');
+select pg_temp.igual((public.saida_stock(p_artigo_id => '40000000-0000-0000-0000-0000000000a1', p_destino_obra_id => '50000000-0000-0000-0000-0000000000e2',
+  p_quantidade => 1, p_data => '2026-12-09', p_preco_venda => null, p_motivo => null) > 0)::int, 1, 'saída sem parte (chamada antiga) continua a funcionar');
 reset role;
 
 set role authenticated;

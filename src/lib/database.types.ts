@@ -893,7 +893,7 @@ export type Database = {
         Returns: boolean;
       };
       saida_stock: {
-        Args: { p_artigo_id: string | null; p_destino_obra_id: string | null; p_quantidade: number | null; p_data: string | null; p_preco_venda: number | null; p_motivo: string | null };
+        Args: { p_artigo_id: string | null; p_destino_obra_id: string | null; p_quantidade: number | null; p_data: string | null; p_preco_venda: number | null; p_motivo: string | null; p_parte_id: string | null };
         Returns: number;
       };
       sessoes_ativas: {

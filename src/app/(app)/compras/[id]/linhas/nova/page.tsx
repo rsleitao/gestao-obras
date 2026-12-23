@@ -16,7 +16,7 @@ export default async function Pagina({ params }: PageProps<"/compras/[id]/linhas
   const { data: c, error } = await supabase.from("compras").select("fornecedor_id").eq("id", id).maybeSingle();
   if (error) throw new Error("Erro ao carregar a compra.");
   if (!c) notFound();
-  const { obras, artigos } = await carregarOpcoes(supabase);
+  const { obras, artigos, partes } = await carregarOpcoes(supabase);
 
   return (
     <>
@@ -24,9 +24,10 @@ export default async function Pagina({ params }: PageProps<"/compras/[id]/linhas
       <Cartao>
         <FormularioLinha
           acao={guardarLinha.bind(null, id, null)}
-          valoresIniciais={{ artigo_id: "", obra_id: "", quantidade: "", custo_unitario: "", desconto_pct: "", preco_venda_unitario: "", notas: "" }}
+          valoresIniciais={{ artigo_id: "", obra_id: "", parte_id: "", quantidade: "", custo_unitario: "", desconto_pct: "", preco_venda_unitario: "", notas: "" }}
           obras={obras}
           artigos={artigos}
+          partes={partes}
           fornecedorId={c.fornecedor_id}
           bloqueada={false}
           voltar={`/compras/${id}`}

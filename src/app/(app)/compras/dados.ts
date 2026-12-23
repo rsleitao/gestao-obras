@@ -3,6 +3,7 @@ import type { criarClienteSupabase } from "@/lib/supabase/server";
 import { buscarTodos } from "@/lib/supabase/paginar";
 import type { OpcaoArtigo } from "./seletor-artigo";
 import { ARMAZEM } from "./calculo";
+import { nomeParte } from "@/lib/formatos";
 
 type Cliente = Awaited<ReturnType<typeof criarClienteSupabase>>;
 type Opcao = { valor: string; texto: string };
@@ -55,5 +56,15 @@ export async function carregarOpcoes(
     precoCompra: a.preco_compra,
     refs: refs.get(a.id) ?? [],
   }));
-  return { fornecedores, obras, artigos };
+  // Extras de cada obra (o Orçamento é a opção vazia, por omissão).
+  const ids = obrasR.data.map((o) => o.id);
+  const partesR = ids.length
+    ? await buscarTodos(
+        (de, ate) => supabase.from("obra_partes").select("id, obra_id, numero, nome, cobrar").in("obra_id", ids).gt("numero", 0).order("numero").order("id").range(de, ate),
+        20000,
+      )
+    : { linhas: [] };
+  const partes: Record<string, Opcao[]> = {};
+  for (const x of partesR.linhas) (partes[x.obra_id] ??= []).push({ valor: x.id, texto: nomeParte(x.numero, x.nome) + (x.cobrar ? "" : " (não cobrado)") });
+  return { fornecedores, obras, artigos, partes };
 }

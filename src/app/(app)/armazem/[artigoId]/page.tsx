@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { exigirSessao } from "@/lib/auth";
 import { buscarTodos } from "@/lib/supabase/paginar";
 import { idValido } from "@/lib/validacao";
-import { formatarData, formatarEuro, formatarNumero, formatarPreco, hojeISO, valorDecimalInput } from "@/lib/formatos";
+import { formatarData, formatarEuro, formatarNumero, formatarPreco, hojeISO, nomeParte, valorDecimalInput } from "@/lib/formatos";
 import { MensagemOk } from "@/components/mensagem-ok";
 import { CabecalhoPagina, Cartao, Indicador, LinkBotao, Tabela, Td, Th, Vazio } from "@/components/ui";
 import { registarDevolucao, registarSaida } from "../acoes";
@@ -60,6 +60,12 @@ export default async function Pagina({ params, searchParams }: PageProps<"/armaz
   const valor = Math.round(lotes.reduce((s, l) => s + (l.custo_total ?? 0), 0) * 100) / 100;
   const obras = obrasR.data.map((o) => ({ valor: o.id, texto: `${o.codigo} · ${o.nome}` }));
   const obraInicial = obras.some((o) => o.valor === obraParam) ? obraParam : "";
+  const partesR = obras.length
+    ? await supabase.from("obra_partes").select("id, obra_id, numero, nome, cobrar").in("obra_id", obras.map((o) => o.valor)).gt("numero", 0).order("numero")
+    : { data: [], error: null };
+  if (partesR.error) throw new Error("Erro ao carregar as partes das obras.");
+  const partes: Record<string, { valor: string; texto: string }[]> = {};
+  for (const x of partesR.data) (partes[x.obra_id] ??= []).push({ valor: x.id, texto: nomeParte(x.numero, x.nome) + (x.cobrar ? "" : " (não cobrado)") });
   // Stock por fornecedor (a devolução só pode sair dos lotes comprados a ele).
   const porFornecedor = new Map<string, { nome: string; quantidade: number }>();
   for (const l of lotes) {
@@ -106,6 +112,7 @@ export default async function Pagina({ params, searchParams }: PageProps<"/armaz
                 acaoDevolucao={registarDevolucao.bind(null, a.id)}
                 fornecedores={fornecedores}
                 obras={obras}
+                partes={partes}
                 obraInicial={obraInicial}
                 disponivel={formatarNumero(quantidade)}
                 unidade={a.unidade}

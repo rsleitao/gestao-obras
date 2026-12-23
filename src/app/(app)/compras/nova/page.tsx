@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Nova compra" };
 export default async function Pagina({ searchParams }: PageProps<"/compras/nova">) {
   const { obra } = await searchParams;
   const { supabase } = await exigirSessao();
-  const { fornecedores, obras, artigos } = await carregarOpcoes(supabase);
+  const { fornecedores, obras, artigos, partes } = await carregarOpcoes(supabase);
   const obraInicial = typeof obra === "string" && (obra === ARMAZEM || idValido(obra)) && obras.some((o) => o.valor === obra) ? obra : "";
 
   return (
@@ -25,7 +25,7 @@ export default async function Pagina({ searchParams }: PageProps<"/compras/nova"
             Para registar compras precisa de ter pelo menos um fornecedor e um artigo criados.
           </p>
         ) : (
-          <FormularioCompra acao={registarCompra} fornecedores={fornecedores} obras={obras} artigos={artigos} obraInicial={obraInicial} hoje={hojeISO()} />
+          <FormularioCompra acao={registarCompra} fornecedores={fornecedores} obras={obras} artigos={artigos} partes={partes} obraInicial={obraInicial} hoje={hojeISO()} />
         )}
       </Cartao>
     </>

@@ -13,6 +13,8 @@ type Linha = {
   chave: number;
   artigo_id: string;
   obra_id: string;
+  /** "" = Orçamento. */
+  parte_id: string;
   quantidade: string;
   custo_unitario: string;
   desconto_pct: string;
@@ -24,10 +26,11 @@ const classeCelula =
   "block w-full rounded-md border-0 bg-white px-2 py-1.5 text-sm tabular-nums ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-blue-700 aria-[invalid=true]:ring-red-500";
 
 let proximaChave = 1;
-const novaLinha = (obra_id: string): Linha => ({
+const novaLinha = (obra_id: string, parte_id = ""): Linha => ({
   chave: proximaChave++,
   artigo_id: "",
   obra_id,
+  parte_id,
   quantidade: "",
   custo_unitario: "",
   desconto_pct: "",
@@ -40,6 +43,7 @@ export function FormularioCompra({
   fornecedores,
   obras,
   artigos,
+  partes,
   obraInicial,
   hoje,
 }: {
@@ -47,12 +51,17 @@ export function FormularioCompra({
   fornecedores: Opcao[];
   obras: Opcao[];
   artigos: OpcaoArtigo[];
+  /** Extras de cada obra; o Orçamento é a opção por omissão. */
+  partes: Record<string, Opcao[]>;
   obraInicial: string;
   hoje: string;
 }) {
   const [estado, despachar, pendente] = useActionState(acao, estadoInicial);
   const [cab, setCab] = useState({ fornecedor_id: "", data: hoje, documento: "", notas: "" });
   const [obraPadrao, setObraPadrao] = useState(obraInicial);
+  const [partePadrao, setPartePadrao] = useState("");
+  const comPartes = Object.keys(partes).length > 0;
+  const extrasPadrao = partes[obraPadrao] ?? [];
   const [linhas, setLinhas] = useState<Linha[]>(() => [novaLinha(obraInicial)]);
 
   const erro = (campo: string) => estado.erros?.[campo];
@@ -74,6 +83,7 @@ export function FormularioCompra({
     fd.set("linhas", JSON.stringify(linhas.map((l) => ({
           artigo_id: l.artigo_id,
           obra_id: l.obra_id,
+          parte_id: l.obra_id === ARMAZEM ? "" : l.parte_id,
           quantidade: l.quantidade,
           custo_unitario: l.custo_unitario,
           desconto_pct: l.desconto_pct,
@@ -115,11 +125,27 @@ export function FormularioCompra({
           value={obraPadrao}
           onChange={(e) => {
             const nova = e.target.value;
-            setLinhas((ls) => ls.map((l) => (l.obra_id === obraPadrao || l.obra_id === "" ? { ...l, obra_id: nova } : l)));
+            setLinhas((ls) => ls.map((l) => (l.obra_id === obraPadrao || l.obra_id === "" ? { ...l, obra_id: nova, parte_id: "" } : l)));
             setObraPadrao(nova);
+            setPartePadrao("");
           }}
           ajuda="Uma obra ou o armazém. Cada linha pode ter um destino diferente."
         />
+        {extrasPadrao.length > 0 && (
+          <CampoSelecao
+            rotulo="Parte (por omissão)"
+            nome="parte_padrao"
+            vazio="Orçamento"
+            opcoes={extrasPadrao}
+            value={partePadrao}
+            onChange={(e) => {
+              const nova = e.target.value;
+              setLinhas((ls) => ls.map((l) => (l.obra_id === obraPadrao && l.parte_id === partePadrao ? { ...l, parte_id: nova } : l)));
+              setPartePadrao(nova);
+            }}
+            ajuda="Orçamento ou um extra da obra. Cada linha pode ter uma parte diferente."
+          />
+        )}
       </div>
 
       <div>
@@ -130,6 +156,7 @@ export function FormularioCompra({
               <tr>
                 <th className="px-2 py-2">Artigo</th>
                 <th className="px-2 py-2">Destino</th>
+                {comPartes && <th className="px-2 py-2">Parte</th>}
                 <th className="px-2 py-2 text-right">Qtd.</th>
                 <th className="px-2 py-2 text-right">Custo un.</th>
                 <th className="px-2 py-2 text-right">Desc. %</th>
@@ -167,7 +194,7 @@ export function FormularioCompra({
                         aria-label={`Destino da linha ${i + 1}`}
                         value={l.obra_id}
                         aria-invalid={erroLinha(i, "obra_id") ? true : undefined}
-                        onChange={(e) => alterar(l.chave, { obra_id: e.target.value })}
+                        onChange={(e) => alterar(l.chave, { obra_id: e.target.value, parte_id: e.target.value === obraPadrao ? partePadrao : "" })}
                         className={`${classeCelula} min-w-44`}
                       >
                         <option value="">— Destino —</option>
@@ -178,6 +205,26 @@ export function FormularioCompra({
                         ))}
                       </select>
                     </td>
+                    {comPartes && (
+                      <td className="px-2 py-2">
+                        <select
+                          aria-label={`Parte da obra da linha ${i + 1}`}
+                          value={l.parte_id}
+                          disabled={!partes[l.obra_id]?.length}
+                          title={l.obra_id === ARMAZEM ? "O armazém não tem partes" : partes[l.obra_id]?.length ? undefined : "Esta obra só tem o Orçamento"}
+                          aria-invalid={erroLinha(i, "parte_id") ? true : undefined}
+                          onChange={(e) => alterar(l.chave, { parte_id: e.target.value })}
+                          className={`${classeCelula} min-w-36 disabled:bg-slate-100 disabled:text-slate-500`}
+                        >
+                          <option value="">{l.obra_id === ARMAZEM ? "—" : "Orçamento"}</option>
+                          {(partes[l.obra_id] ?? []).map((p) => (
+                            <option key={p.valor} value={p.valor}>
+                              {p.texto}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                    )}
                     {(["quantidade", "custo_unitario", "desconto_pct", "preco_venda_unitario"] as const).map((campo) => (
                       <td key={campo} className="relative px-2 py-2">
                         <input
@@ -217,8 +264,8 @@ export function FormularioCompra({
             </tbody>
             <tfoot>
               <tr className="bg-slate-50">
-                <td colSpan={6} className="px-2 py-2">
-                  <Botao type="button" variante="secundario" onClick={() => setLinhas((ls) => [...ls, novaLinha(obraPadrao)])} disabled={linhas.length >= 500}>
+                <td colSpan={comPartes ? 7 : 6} className="px-2 py-2">
+                  <Botao type="button" variante="secundario" onClick={() => setLinhas((ls) => [...ls, novaLinha(obraPadrao, partePadrao)])} disabled={linhas.length >= 500}>
                     + Adicionar linha
                   </Botao>
                 </td>

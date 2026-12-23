@@ -12,6 +12,7 @@ const esquemaSaida = z
   .object({
     destino: z.enum(["obra", "saida"], "Escolha o destino."),
     destino_obra_id: uuidOpcional,
+    parte_id: uuidOpcional,
     quantidade: decimalObrigatorio(3, "A quantidade").refine((v) => v > 0, "Tem de ser maior que zero."),
     data: dataObrigatoria(),
     preco_venda_unitario: decimalOpcional(4),
@@ -25,7 +26,7 @@ export async function registarSaida(artigoId: string, _anterior: EstadoFormulari
   const { supabase } = await exigirSessao();
   if (!idValido(artigoId)) return { mensagem: "Artigo inválido." };
 
-  const valores = lerCampos(formData, ["destino", "destino_obra_id", "quantidade", "data", "preco_venda_unitario", "motivo"] as const);
+  const valores = lerCampos(formData, ["destino", "destino_obra_id", "parte_id", "quantidade", "data", "preco_venda_unitario", "motivo"] as const);
   const r = esquemaSaida.safeParse(valores);
   if (!r.success) return errosValidacao(r.error, valores);
   const paraObra = r.data.destino === "obra";
@@ -37,6 +38,7 @@ export async function registarSaida(artigoId: string, _anterior: EstadoFormulari
     p_data: r.data.data,
     p_preco_venda: paraObra ? r.data.preco_venda_unitario : null,
     p_motivo: r.data.motivo,
+    p_parte_id: paraObra ? r.data.parte_id : null,
   });
   if (error) return { mensagem: mensagemErro(error, "saída de stock"), valores };
 
